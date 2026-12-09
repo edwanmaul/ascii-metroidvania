@@ -4,6 +4,7 @@ const KEYS = {
   KeyW: 'jump', Space: 'jump', KeyZ: 'jump',
   KeyS: 'attack', KeyX: 'attack', KeyJ: 'attack',
   ShiftLeft: 'dash', ShiftRight: 'dash', KeyC: 'dash', KeyL: 'dash',
+  Tab: 'map', KeyM: 'map',
   Backquote: 'debug', F3: 'debug', KeyR: 'restart',
 };
 const held = {}, pressed = {};
@@ -24,6 +25,7 @@ export function readInput() {
     left: !!held.left, right: !!held.right, up: !!held.up, down: !!held.down,
     jumpHeld: !!held.jump, jumpPressed: !!pressed.jump,
     attackPressed: !!pressed.attack, dashPressed: !!pressed.dash,
+    upPressed: !!pressed.up, mapPressed: !!pressed.map,
     debugPressed: !!pressed.debug, restartPressed: !!pressed.restart,
   };
 }

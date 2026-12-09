@@ -1,121 +1,279 @@
-import { TICK, VIEW_W, VIEW_H, COLORS } from './config.js';
+import { TICK, VIEW_W, VIEW_H, COLORS, P, V_JUMP } from './config.js';
 import { Level } from './level.js';
-import { TEST_ROOM } from './rooms.js';
+import { ROOMS, START_ROOM } from './rooms.js';
 import { overlap } from './physics.js';
 import { createPlayer, updatePlayer, attackBox, pogo, recoil, hurt, placeAt } from './player.js';
-import { createEnemy, updateEnemy, hitEnemy, resetEnemy } from './enemy.js';
+import { createEnemy, updateEnemy, hitEnemy, wakeBoss, updateShots } from './enemy.js';
 import { fx, burst, dust, shake, updateFx } from './fx.js';
 import { readInput, consumePresses } from './input.js';
 import { Renderer } from './render.js';
+import { loadSave, writeSave, clearSave } from './save.js';
 
-const level = new Level(TEST_ROOM);
 let renderer;
 try { renderer = new Renderer(document.querySelector('canvas')); }
 catch (e) { document.body.innerHTML = `<p id=err>Game tidak bisa dimulai: ${e.message}</p>`; throw e; }
-const s = { player: null, enemies: [], cam: {}, debug: false, msg: null, hintT: 900, titleT: 360, fps: 60, time: 0 };
 
-function reset() {
-  s.player = createPlayer(level.spawn);
-  s.enemies = level.enemies.map(createEnemy);
+const ROOM = Object.fromEntries(ROOMS.map((r) => [r.id, r]));
+const s = {
+  room: null, level: null, player: null, enemies: [], things: [], shots: [], cam: {},
+  save: null, debug: false, map: false, msg: null, title: null, hintT: 900, fps: 60, time: 0,
+  rooms: ROOMS, boss: null, prompt: null, ending: 0,
+};
+const centre = (b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
+const say = (text, t = 150) => { s.msg = { text, t }; };
+
+// ---- rooms ----------------------------------------------------------------------------------
+
+function enterRoom(id, at) {
+  const room = ROOM[id];
+  s.room = room;
+  s.level = new Level(room.map, room);
+  s.level.locked = false;
+  s.save.visited[id] = true;
+  s.enemies = []; s.things = []; s.shots = []; s.boss = null;
+  for (const t of s.level.things) {
+    if (t.type === 'bench') s.things.push({ ...t, kind: 'bench' });
+    else if (t.type === 'shrine') { if (!s.save.dash) s.things.push({ ...t, kind: 'shrine' }); }
+    else if (t.type === 'boss') { if (!s.save.bossDead) s.enemies.push((s.boss = createEnemy(t))); }
+    else s.enemies.push(createEnemy(t));
+  }
+  if (!s.player) s.player = createPlayer(s.level.spawn);
+  const p = s.player;
+  if (at) { p.x = at.x; p.y = at.y; }
+  p.ox = p.x; p.oy = p.y; p.safe = { x: p.x, y: p.y };
   fx.parts.length = 0;
-  const c = camTarget(0);
-  s.cam = { x: c.x, y: c.y, ox: c.x, oy: c.y, look: 0, lookY: 0 };
+  renderer.setLevel(s.level);
+  snapCamera();
+  s.title = { text: room.name, t: s.save.seen[id] ? 120 : 240 };
+  s.save.seen[id] = true;
+}
+
+// when the player walks off the edge, find the room that covers that spot in the world
+function checkExit() {
+  const p = s.player, lv = s.level, c = centre(p);
+  if (c.x >= 0 && c.x < lv.w && c.y >= 0 && c.y < lv.h) return;
+  const wx = s.room.x + c.x, wy = s.room.y + c.y;
+  const next = ROOMS.find((r) => r !== s.room && wx >= r.x && wy >= r.y && wx < r.x + roomW(r) && wy < r.y + roomH(r));
+  if (!next) {
+    if (c.y >= lv.h) fallOut();
+    return;
+  }
+  const up = c.y < 0;
+  enterRoom(next.id, { x: p.x + s.room.x - next.x, y: p.y + s.room.y - next.y });
+  if (up) p.vy = Math.min(p.vy, -V_JUMP * 1.3); // a boost so you clear the ledge above and can step onto it
+  fx.flash = 6; fx.flashColor = '#000';
+}
+const dims = new Map();
+function measure(r) { if (!dims.has(r.id)) { const l = new Level(r.map); dims.set(r.id, [l.w, l.h]); } return dims.get(r.id); }
+const roomW = (r) => measure(r)[0], roomH = (r) => measure(r)[1];
+
+function fallOut() {
+  const p = s.player;
+  hurt(p, p.x);
+  fx.hitstop = 8; fx.flash = 10; fx.flashColor = '#000'; shake(0.5);
+  placeAt(p, { x: p.safe.x + p.w / 2, y: p.safe.y + p.h });
+  if (p.hp <= 0) die();
+}
+
+// ---- saving, resting, dying ------------------------------------------------------------------
+
+function rest(bench) {
+  const p = s.player;
+  p.hp = P.maxHp;
+  s.save.bench = { room: s.room.id, x: bench.x, y: bench.y };
+  writeSave(s.save);
+  s.enemies.forEach((e) => { if (e.type !== 'boss') { e.respawn = 1; e.dead = true; } });
+  burst(bench.x, bench.y - 1, 14, { chars: '*+.', color: '#9ff5e2', speed: 4, up: 3, grav: -2, life: 50 });
+  say('beristirahat... nyawa pulih, progres tersimpan');
 }
 
 function die() {
-  s.msg = { text: 'kamu tumbang... bangkit lagi', t: 150 };
-  fx.flash = 12; fx.flashColor = '#000';
-  s.player = createPlayer(level.spawn);
-  s.enemies.forEach(resetEnemy);
+  say('kamu tumbang... bangkit di bangku terakhir', 180);
+  fx.flash = 14; fx.flashColor = '#000';
+  s.player = null;
+  respawnAtBench();
 }
 
-const centre = (b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
+function respawnAtBench() {
+  const b = s.save.bench;
+  s.player = null;
+  if (b) {
+    enterRoom(b.room);
+    placeAt(s.player, { x: b.x, y: b.y });
+    s.player.safe = { x: s.player.x, y: s.player.y };
+  } else enterRoom(START_ROOM);
+  s.player.hp = P.maxHp;
+}
 
-function emit(name) {
+function newGame() {
+  clearSave();
+  s.save = loadSave();
+  s.player = null;
+  s.ending = 0;
+  enterRoom(START_ROOM);
+}
+
+// ---- events from the player ------------------------------------------------------------------
+
+function emit(name, who) {
   const p = s.player, c = centre(p), feet = p.y + p.h;
   if (name === 'jump') { dust(c.x, feet, p.facing); p.squash = -0.22; }
   else if (name === 'land') { dust(c.x, feet, 1); dust(c.x, feet, -1); p.squash = 0.25; }
   else if (name === 'dash') burst(c.x - p.facing, c.y, 6, { chars: '-=~', color: '#7fd0e0', speed: 3, grav: 0, life: 14 });
   else if (name === 'pogo') { fx.hitstop = 2; burst(c.x, feet + 1, 6, { chars: '*+', color: COLORS.spike, speed: 6 }); }
   else if (name === 'spike') {
-    // spikes hurt and put you back on the last safe ground
     if (hurt(p, c.x)) { fx.hitstop = 8; shake(0.6); burst(c.x, c.y, 10, { chars: 'x+*', color: COLORS.playerHurt }); }
     fx.flash = 8; fx.flashColor = '#000';
     placeAt(p, { x: p.safe.x + p.w / 2, y: p.safe.y + p.h });
     if (p.hp <= 0) die();
-  }
+  } else if (name === 'spit') { const e = centre(who); burst(e.x, e.y - 0.4, 4, { color: '#c9f27a', speed: 3, life: 14 }); }
+  else if (name === 'roar') shake(0.5);
+  else if (name === 'bonk') { shake(1.1); fx.hitstop = 4; const e = centre(who); burst(e.x + who.dir * 1.8, e.y, 16, { color: COLORS.rock[1], speed: 7 }); }
+  else if (name === 'slam') { shake(0.9); const e = centre(who); burst(e.x, who.y + who.h, 18, { color: COLORS.rock[0], speed: 8, up: 3 }); }
 }
+
+// ---- combat ----------------------------------------------------------------------------------
 
 function combat() {
   const p = s.player, box = attackBox(p);
   const body = { x: p.x + 0.1, y: p.y + 0.2, w: p.w - 0.2, h: p.h - 0.2 };
+  const hurtBy = (x) => {
+    if (!hurt(p, x)) return;
+    fx.hitstop = 7; shake(0.7); fx.flash = 5; fx.flashColor = '#fff';
+    const c = centre(p);
+    burst(c.x, c.y, 10, { chars: 'x+*', color: COLORS.playerHurt });
+    if (p.hp <= 0) die();
+  };
   for (const e of s.enemies) {
     if (e.dead) continue;
     if (box && !p.hitIds.has(e) && overlap(box, e)) {
       p.hitIds.add(e);
       const dir = p.atkDir === 'side' ? p.facing : Math.sign(e.x - p.x) || p.facing;
       const killed = hitEnemy(e, dir), c = centre(e);
-      fx.hitstop = killed ? 6 : 3;
-      shake(killed ? 0.5 : 0.25);
-      burst(c.x, c.y, killed ? 18 : 7, { chars: killed ? '*#%+.' : '*+', color: COLORS.crawler, up: 4 });
+      fx.hitstop = killed ? (e.type === 'boss' ? 30 : 6) : 3;
+      shake(killed ? 0.6 : 0.25);
+      const col = { crawler: '#e07a3c', flyer: '#b48cf0', spitter: '#7fd08a', boss: '#ffb36b' }[e.type];
+      burst(c.x, c.y, killed ? (e.type === 'boss' ? 60 : 18) : 7, { color: col, up: 4, speed: e.type === 'boss' && killed ? 14 : 8 });
       if (p.atkDir === 'down') pogo(p);
       else if (p.atkDir === 'side') recoil(p);
+      if (killed && e.type === 'boss') bossDefeated();
     }
-    if (!e.dead && overlap(body, e) && hurt(p, e.x + e.w / 2)) {
-      fx.hitstop = 7; shake(0.7); fx.flash = 5; fx.flashColor = '#fff';
-      const c = centre(p);
-      burst(c.x, c.y, 10, { chars: 'x+*', color: COLORS.playerHurt });
-      if (p.hp <= 0) return die();
-    }
+    if (!e.dead && overlap(body, e)) { hurtBy(e.x + e.w / 2); if (s.player !== p) return; }
+  }
+  for (const sh of s.shots) {
+    if (box && overlap(box, sh)) { sh.life = 0; burst(sh.x, sh.y, 5, { color: '#ffffff', speed: 4, life: 12 }); fx.hitstop = 2; if (p.atkDir === 'down') pogo(p); continue; }
+    if (overlap(body, sh)) { sh.life = 0; hurtBy(sh.x); if (s.player !== p) return; }
   }
 }
 
-function camTarget(lookY) {
-  const p = s.player, look = s.cam.look || 0;
-  const x = Math.max(0, Math.min(level.w - VIEW_W, p.x + p.w / 2 - VIEW_W / 2 + look));
-  const y = Math.max(0, Math.min(level.h - VIEW_H, p.y + p.h / 2 - VIEW_H / 2 - 0.5 + lookY));
-  return { x, y };
+function bossDefeated() {
+  s.save.bossDead = true;
+  s.level.locked = false;
+  writeSave(s.save);
+  say('Penjaga Gema tumbang', 240);
+  s.ending = 420;
 }
 
+// ---- things: benches and the dash shrine -----------------------------------------------------
+
+function things(inp) {
+  const p = s.player;
+  s.prompt = null;
+  for (const t of s.things) {
+    const near = Math.abs(t.x - (p.x + p.w / 2)) < 1.4 && Math.abs(t.y - (p.y + p.h)) < 1;
+    if (t.kind === 'bench' && near) {
+      s.prompt = { x: t.x, y: t.y - 2.6, text: 'atas: istirahat' };
+      if (inp.upPressed && p.grounded) rest(t);
+    }
+    if (t.kind === 'shrine' && !t.taken && Math.abs(t.x - (p.x + p.w / 2)) < 1 && Math.abs(t.y - 0.5 - (p.y + p.h / 2)) < 1.5) {
+      t.taken = true;
+      s.save.dash = true;
+      writeSave(s.save);
+      fx.flash = 20; fx.flashColor = '#9ff5e2'; fx.hitstop = 20; shake(0.6);
+      burst(t.x, t.y - 0.5, 40, { color: '#9ff5e2', speed: 10, grav: 0, life: 50 });
+      say('kamu mendapat DASH: tekan Shift. Coba di jurang yang lebar.', 300);
+    }
+  }
+  s.things = s.things.filter((t) => !t.taken);
+}
+
+// ---- boss fight trigger ---------------------------------------------------------------------
+
+function bossFight() {
+  const b = s.boss;
+  if (!b || b.dead) return;
+  if (b.state === 'sleep' && s.player.x > 6) {
+    s.level.locked = true;
+    wakeBoss(b);
+    shake(0.8);
+    s.title = { text: 'Penjaga Gema', t: 200, boss: true };
+  }
+}
+
+// ---- camera ---------------------------------------------------------------------------------
+
+function camTarget(lookY) {
+  const p = s.player, lv = s.level, look = s.cam.look || 0;
+  const x = Math.max(0, Math.min(lv.w - VIEW_W, p.x + p.w / 2 - VIEW_W / 2 + look));
+  const y = Math.max(0, Math.min(lv.h - VIEW_H, p.y + p.h / 2 - VIEW_H / 2 - 0.5 + lookY));
+  return { x, y };
+}
+function snapCamera() {
+  s.cam = { look: 0 };
+  const c = camTarget(0);
+  Object.assign(s.cam, { x: c.x, y: c.y, ox: c.x, oy: c.y });
+}
 let holdV = 0;
 function updateCamera(inp) {
   const p = s.player, cam = s.cam;
   cam.ox = cam.x; cam.oy = cam.y;
   cam.look += (p.facing * 2.5 - cam.look) * 0.04;
-  // hold up or down while standing still to look around
   const still = p.grounded && Math.abs(p.vx) < 0.1;
-  holdV = still && (inp.up || inp.down) ? holdV + 1 : 0;
-  const lookY = holdV > 25 ? (inp.down ? 4.5 : -4.5) : 0;
-  const t = camTarget(lookY);
+  holdV = still && (inp.up || inp.down) && !s.prompt ? holdV + 1 : 0;
+  const t = camTarget(holdV > 25 ? (inp.down ? 4.5 : -4.5) : 0);
   cam.x += (t.x - cam.x) * 0.1;
   cam.y += (t.y - cam.y) * (p.vy > 12 ? 0.2 : 0.08);
 }
 
+// ---- main tick ------------------------------------------------------------------------------
+
 function tick() {
   const inp = readInput();
   if (inp.debugPressed) s.debug = !s.debug;
-  if (inp.restartPressed) reset();
+  if (inp.restartPressed && s.debug) newGame();
+  if (inp.mapPressed) s.map = !s.map;
+  if (s.map) { consumePresses(); return; }
+  if (!s.save.dash) inp.dashPressed = false;
   const p = s.player;
-  for (const b of [p, ...s.enemies, ...fx.parts]) { b.ox = b.x; b.oy = b.y; }
+  for (const b of [p, ...s.enemies, ...fx.parts, ...s.shots]) { b.ox = b.x; b.oy = b.y; }
   if (fx.hitstop > 0) { fx.hitstop--; s.cam.ox = s.cam.x; s.cam.oy = s.cam.y; return; }
-  updatePlayer(p, inp, level, emit);
+  updatePlayer(p, inp, s.level, emit);
+  if (s.player !== p) return consumePresses(); // died and respawned
   p.squash = (p.squash || 0) * 0.78;
   p.trail = (p.trail || []).filter((t) => --t.life > 0);
   if (p.dashT && p.anim % 2 === 0) p.trail.push({ x: p.x, y: p.y, facing: p.facing, life: 14 });
-  for (const e of s.enemies) updateEnemy(e, level);
+  const world = { player: p, shots: s.shots, emit };
+  for (const e of s.enemies) updateEnemy(e, s.level, world);
+  s.shots = updateShots(s.shots, s.level);
   combat();
+  if (s.player !== p) return consumePresses();
+  things(inp);
+  bossFight();
+  checkExit();
   updateCamera(inp);
   updateFx(TICK);
   if (s.msg) s.msg.t--;
+  if (s.title) s.title.t--;
   if (s.hintT > 0) s.hintT--;
-  if (s.titleT > 0) s.titleT--;
+  if (s.ending > 0) s.ending--;
   s.time += TICK;
   consumePresses();
 }
 
-reset();
-renderer.resize(level);
-addEventListener('resize', () => renderer.resize(level));
+s.save = loadSave();
+respawnAtBench();
+renderer.resize(s.level);
+addEventListener('resize', () => renderer.resize(s.level));
 
 let last = performance.now(), acc = 0, frames = 0, fpsT = 0;
 function frame(now) {
@@ -129,3 +287,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame);
 window.game = s; // handy in the browser console
+s.enterRoom = enterRoom;

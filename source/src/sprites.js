@@ -96,3 +96,65 @@ export function buildSprites() {
 }
 // where the glowing eye sits in the right-facing sprite, from the feet centre (pixels)
 export const EYE = { x: 2, y: -16 };
+
+// ---- more creatures and props -----------------------------------------------------------------
+const MOTH_PAL = { p: '#5b3f8c', P: '#a47ce0', v: '#3a2c55', V: '#7a62b4', y: '#ff7be0' };
+const MOTH = [
+  ['pp..........pp', 'pPp........pPp', 'pPPp..vv..pPPp', '.pPPp.VV.pPPp.', '..ppVVyyVVpp..', '....vVVVVv....', '.....vvvv.....', '......vv......'],
+  ['..............', '..............', '......vv......', '.ppPPVVVVPPpp.', 'pPPPPVyyVPPPPp', 'pPPp.VVVV.pPPp', 'pp...vvvv...pp', '......vv......'],
+];
+const SPIT_PAL = { g: '#2f6b5a', G: '#4fa88a', y: '#b9e26a', Y: '#f4ff9a', t: '#3d5a3a', l: '#5d8a4a' };
+const SPIT = [
+  ['....gggg....', '...gGGGGg...', '..gGGyyGGg..', '.gGGyYYyGGg.', '.gGGyYYyGGg.', '..gGGyyGGg..', '...gGGGGg...', '.....tt.....', '..l..tt..l..', '..ll.tt.ll..', '...lltttll..', '..tttttttt..'],
+  ['...gggggg...', '..gGGGGGGg..', '.gGGYYYYGGg.', 'gGGYYYYYYGGg', 'gGGYYYYYYGGg', '.gGGYYYYGGg.', '..gGGGGGGg..', '.....tt.....', '..l..tt..l..', '..ll.tt.ll..', '...lltttll..', '..tttttttt..'],
+];
+const BENCH_PAL = { W: '#c08f5a', w: '#7a5534', T: '#9ff5e2' };
+const BENCH = ['.......T........', '......TTT.......', '.......w........', '.WWWWWWWWWWWWWW.', '.wwwwwwwwwwwwww.', '.WWWWWWWWWWWWWW.', '..w..........w..', '..w..........w..', '.ww..........ww.'];
+
+// The boss is drawn from shapes: a domed, plated shell with a horned head, glowing eyes and legs.
+function paintBoss(frame, tint) {
+  const W = 42, H = 28, cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const c = cv.getContext('2d');
+  const px = (x, y, col) => { c.fillStyle = tint || col; c.fillRect(x, y, 1, 1); };
+  // legs
+  for (let i = 0; i < 4; i++) {
+    const lx = 10 + i * 7 + (frame && i % 2 ? 1 : 0);
+    for (let k = 0; k < 6; k++) px(lx + (k > 3 ? (i < 2 ? -1 : 1) : 0), 21 + k, '#6e4a3a');
+  }
+  // shell
+  for (let y = 0; y < 22; y++) for (let x = 0; x < W; x++) {
+    const dx = (x - 24) / 17, dy = (y - 21) / 18;
+    if (dx * dx + dy * dy > 1 || y > 21) continue;
+    const edge = dx * dx + dy * dy > 0.86;
+    const plate = (Math.floor(Math.atan2(dy, dx) * 4) & 1) === 0;
+    const spot = (x * 7 + y * 13) % 23 === 0;
+    px(x, y, edge ? '#5e2c16' : spot ? '#ffc07a' : plate ? '#d4703a' : '#a8532a');
+  }
+  // head with horn and eyes (facing left)
+  for (let y = 10; y < 22; y++) for (let x = 2; x < 12; x++) {
+    const dx = (x - 8) / 6, dy = (y - 16) / 6;
+    if (dx * dx + dy * dy <= 1) px(x, y, dx * dx + dy * dy > 0.7 ? '#4a2414' : '#7d3a1e');
+  }
+  for (let k = 0; k < 7; k++) { px(4 - (k >> 1), 10 - k, '#f1e2c0'); px(5 - (k >> 1), 10 - k, '#c9b48e'); }
+  for (const [x, y] of [[4, 15], [5, 15], [4, 16], [7, 14], [8, 14]]) px(x, y, '#ffe27a');
+  return cv;
+}
+
+function flipCanvas(src) {
+  const cv = document.createElement('canvas');
+  cv.width = src.width; cv.height = src.height;
+  const c = cv.getContext('2d');
+  c.translate(src.width, 0); c.scale(-1, 1); c.drawImage(src, 0, 0);
+  return cv;
+}
+const both = (cv) => ({ l: cv, r: flipCanvas(cv) });
+
+export function buildProps() {
+  return {
+    moth: MOTH.map((rows) => ({ ...both(paint(rows, MOTH_PAL)), wl: paint(rows, MOTH_PAL, '#fff'), wr: flipCanvas(paint(rows, MOTH_PAL, '#fff')) })),
+    spit: SPIT.map((rows) => ({ ...both(paint(rows, SPIT_PAL)), wl: paint(rows, SPIT_PAL, '#fff'), wr: flipCanvas(paint(rows, SPIT_PAL, '#fff')) })),
+    bench: paint(BENCH, BENCH_PAL),
+    boss: [0, 1].map((f) => ({ ...both(paintBoss(f)), wl: paintBoss(f, '#ffffff'), wr: flipCanvas(paintBoss(f, '#ffffff')), tl: paintBoss(f, '#ff6a3d'), tr: flipCanvas(paintBoss(f, '#ff6a3d')) })),
+  };
+}
