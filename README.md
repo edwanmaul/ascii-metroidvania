@@ -4,7 +4,7 @@ Game 2D side-scrolling bernuansa metroidvania yang seluruhnya digambar dengan ka
 Satu file `index.html`, tanpa engine, tanpa file gambar atau suara.
 
 ## Main
-Buka `index.html` di browser (Chrome, Edge, Firefox, Safari).
+Buka `index.html` di browser yang mendukung WebGL2 (Chrome, Edge, Firefox, Safari versi baru).
 
 | Aksi | Tombol |
 |---|---|
@@ -31,7 +31,8 @@ npm test           # uji rasa lompatan: tinggi, coyote time, jump buffer, one-wa
 
 - `source/src/config.js` semua angka tuning (tile dan detik).
 - `source/src/rooms.js` peta ruangan sebagai teks: `#` batu, `=` platform satu arah, `^` duri, `P` spawn, `c` musuh.
-- `source/src/render.js` renderer ASCII (Canvas 2D, sel persegi, batu dan latar di-bake sekali).
+- `source/src/render.js` renderer ASCII padat: dunia digambar sebagai piksel berwarna (10 sel per tile, layar 240 x 135 karakter), lalu shader WebGL2 memberi cahaya dan mengubah tiap sel menjadi huruf sesuai terangnya.
+- `source/src/sprites.js` pixel art karakter dan musuh, ditulis sebagai teks.
 - `BRIEF.md` desain dan pertanyaan prototipe.
 
 Terinspirasi dari cara kerja [abyssal-garden](https://github.com/Noniv/abyssal-garden) (satu file HTML prosedural)

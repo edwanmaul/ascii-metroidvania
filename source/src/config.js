@@ -1,7 +1,8 @@
 // All tuning lives here so a retune is a one-line change.
 // Units: tiles and seconds; physics runs at a fixed 60 Hz tick.
 export const TICK = 1 / 60;
-export const VIEW_W = 64, VIEW_H = 36; // tiles on screen (16:9)
+export const VIEW_W = 24, VIEW_H = 13.5; // tiles on screen (16:9)
+export const RES = 10; // character cells per tile: the screen is 240 x 135 characters
 
 export const P = {
   w: 0.8, h: 1.8,
@@ -21,15 +22,11 @@ export const V_JUMP = (2 * P.jumpHeight) / P.apexTime;
 export const CRAWLER = { speed: 2.5, hp: 3, respawnTicks: 300, knock: 9 };
 
 export const COLORS = {
-  bg: '#05070c',
-  far0: '#0c121c', far1: '#111a26', far2: '#16202e', glint: '#2b4a55',
-  rock: ['#9aa4b8', '#646e82', '#41495a', '#2a303d', '#1b1f28'],
-  rockTop: '#b9c3d3', oneway: '#b48a52', spike: '#e4e8f0',
-  moss: '#5f9a78', moss2: '#3f6d58', root: '#4a6a5c', bulb: '#8ff0dc',
-  hood: '#8b98b4', mask: '#f1ead8', eye: '#7fe8d6', cloak: '#5a6782', cloakTail: '#3f4a61', legs: '#a3adc2',
-  sword: '#dfe6f2', trail: '#4fb8c9',
-  playerHurt: '#ff6b5a', slash: '#ffffff', slashGlow: '#9ff3ff',
-  crawler: '#f08a4b', crawlerDark: '#b5582f', crawlerLeg: '#a0705a', crawlerEye: '#ffd76b',
-  hit: '#ffffff', spore: '#8ff0dc',
+  bg: '#222c3c',
+  stone: '#4c566c', grass: '#5f9a5a', grass2: '#3f7448', soil: '#4a3e34',
+  oneway: '#b48a52', spike: '#e4e8f0', root: '#4e6a55', bulb: '#9ff5e2',
+  lantern: '#ffb877', eye: '#6ff7e0', crawlerEye: '#ffd76b',
+  slash: '#ffffff', slashGlow: '#9ff3ff', spore: '#8ff0dc',
   hud: '#f1ead8', hudGlow: '#9ff3ff', hudDim: '#363d4c', hudSub: '#9aa4b8', debug: '#7fd4c1',
+  playerHurt: '#ff6b5a', crawler: '#e07a3c', rock: ['#9aa4b8', '#646e82', '#41495a', '#2a303d', '#1b1f28'],
 };

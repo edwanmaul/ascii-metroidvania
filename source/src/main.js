@@ -9,7 +9,9 @@ import { readInput, consumePresses } from './input.js';
 import { Renderer } from './render.js';
 
 const level = new Level(TEST_ROOM);
-const renderer = new Renderer(document.querySelector('canvas'));
+let renderer;
+try { renderer = new Renderer(document.querySelector('canvas')); }
+catch (e) { document.body.innerHTML = `<p id=err>Game tidak bisa dimulai: ${e.message}</p>`; throw e; }
 const s = { player: null, enemies: [], cam: {}, debug: false, msg: null, hintT: 900, titleT: 360, fps: 60, time: 0 };
 
 function reset() {
@@ -33,7 +35,7 @@ function emit(name) {
   const p = s.player, c = centre(p), feet = p.y + p.h;
   if (name === 'jump') { dust(c.x, feet, p.facing); p.squash = -0.22; }
   else if (name === 'land') { dust(c.x, feet, 1); dust(c.x, feet, -1); p.squash = 0.25; }
-  else if (name === 'dash') burst(c.x - p.facing, c.y, 6, { chars: '-=~', color: COLORS.rock[1], speed: 3, grav: 0, life: 14 });
+  else if (name === 'dash') burst(c.x - p.facing, c.y, 6, { chars: '-=~', color: '#7fd0e0', speed: 3, grav: 0, life: 14 });
   else if (name === 'pogo') { fx.hitstop = 2; burst(c.x, feet + 1, 6, { chars: '*+', color: COLORS.spike, speed: 6 }); }
   else if (name === 'spike') {
     // spikes hurt and put you back on the last safe ground
@@ -71,7 +73,7 @@ function combat() {
 function camTarget(lookY) {
   const p = s.player, look = s.cam.look || 0;
   const x = Math.max(0, Math.min(level.w - VIEW_W, p.x + p.w / 2 - VIEW_W / 2 + look));
-  const y = Math.max(0, Math.min(level.h - VIEW_H, p.y + p.h / 2 - VIEW_H / 2 - 1 + lookY));
+  const y = Math.max(0, Math.min(level.h - VIEW_H, p.y + p.h / 2 - VIEW_H / 2 - 0.5 + lookY));
   return { x, y };
 }
 
@@ -79,11 +81,11 @@ let holdV = 0;
 function updateCamera(inp) {
   const p = s.player, cam = s.cam;
   cam.ox = cam.x; cam.oy = cam.y;
-  cam.look += (p.facing * 4 - cam.look) * 0.04;
+  cam.look += (p.facing * 2.5 - cam.look) * 0.04;
   // hold up or down while standing still to look around
   const still = p.grounded && Math.abs(p.vx) < 0.1;
   holdV = still && (inp.up || inp.down) ? holdV + 1 : 0;
-  const lookY = holdV > 25 ? (inp.down ? 7 : -7) : 0;
+  const lookY = holdV > 25 ? (inp.down ? 4.5 : -4.5) : 0;
   const t = camTarget(lookY);
   cam.x += (t.x - cam.x) * 0.1;
   cam.y += (t.y - cam.y) * (p.vy > 12 ? 0.2 : 0.08);
