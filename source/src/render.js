@@ -126,12 +126,16 @@ export class Renderer {
   }
 
   resize(level) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    // phones get a lower pixel ratio to keep the frame rate up
+    const coarse = matchMedia('(pointer: coarse)').matches;
+    const dpr = Math.min(window.devicePixelRatio || 1, coarse ? 1.5 : 2);
     const px = Math.max(3, Math.floor(Math.min((innerWidth * dpr) / COLS, (innerHeight * dpr) / ROWS)));
     this.px = px; this.cell = px * RES; // HUD works in tile-sized units
+    // fill the window (keeping 16:9) even when the whole-pixel size leaves a gap
+    const cssW = Math.min(innerWidth, (innerHeight * COLS) / ROWS), cssH = (cssW * ROWS) / COLS;
     for (const cv of [this.cv, this.hudCv]) {
       cv.width = COLS * px; cv.height = ROWS * px;
-      cv.style.width = cv.width / dpr + 'px'; cv.style.height = cv.height / dpr + 'px';
+      cv.style.width = cssW + 'px'; cv.style.height = cssH + 'px';
     }
     const r = this.cv.getBoundingClientRect();
     this.hudCv.style.left = r.left + 'px'; this.hudCv.style.top = r.top + 'px';
@@ -457,7 +461,8 @@ export class Renderer {
     }
     if (s.hintT > 0) {
       const a = Math.min(1, s.hintT / 60);
-      const text = 'A D gerak  ·  W lompat (tahan = tinggi)  ·  S serang (+ panah atas/bawah)  ·  bawah+W turun  ·  Tab peta  ·  ` debug';
+      const text = s.touch ? 'stik kiri: gerak, arahkan serangan, turun (bawah + lompat)  ·  tahan LOMPAT untuk lompat tinggi'
+        : 'A D gerak  ·  W lompat (tahan = tinggi)  ·  S serang (+ panah atas/bawah)  ·  Shift dash  ·  bawah+W turun  ·  Tab peta  ·  ` debug';
       this.font(c, n * 0.42);
       const w = c.measureText(text).width + n * 1.4;
       c.globalAlpha = a * 0.75; c.fillStyle = '#0b0f18';
@@ -513,7 +518,7 @@ export class Renderer {
     c.beginPath(); c.arc(ox + (s.room.x + p.x + p.w / 2) * k, oy + (s.room.y + p.y + p.h / 2) * k, n * 0.18, 0, 7); c.fill();
     this.font(c, n * 0.7); c.fillStyle = C.hud; c.fillText('P E T A', W / 2, n * 1.2);
     this.font(c, n * 0.4); c.fillStyle = C.hudSub;
-    c.fillText(`S = bangku   ·   ${s.save.dash ? 'dash: sudah' : 'dash: belum'}   ·   Tab untuk menutup`, W / 2, H - n);
+    c.fillText(`S = bangku   ·   ${s.save.dash ? 'dash: sudah' : 'dash: belum (cari di Kuil Gema)'}   ·   ${s.touch ? 'PETA' : 'Tab'} untuk menutup`, W / 2, H - n);
   }
 }
 

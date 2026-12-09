@@ -5,7 +5,8 @@ import { overlap } from './physics.js';
 import { createPlayer, updatePlayer, attackBox, pogo, recoil, hurt, placeAt } from './player.js';
 import { createEnemy, updateEnemy, hitEnemy, wakeBoss, updateShots } from './enemy.js';
 import { fx, burst, dust, shake, updateFx } from './fx.js';
-import { readInput, consumePresses } from './input.js';
+import { readInput, consumePresses, isTouch } from './input.js';
+import { initTouch } from './touch.js';
 import { Renderer } from './render.js';
 import { loadSave, writeSave, clearSave } from './save.js';
 
@@ -13,11 +14,14 @@ let renderer;
 try { renderer = new Renderer(document.querySelector('canvas')); }
 catch (e) { document.body.innerHTML = `<p id=err>Game tidak bisa dimulai: ${e.message}</p>`; throw e; }
 
+const touch = isTouch();
+if (touch) initTouch();
+
 const ROOM = Object.fromEntries(ROOMS.map((r) => [r.id, r]));
 const s = {
   room: null, level: null, player: null, enemies: [], things: [], shots: [], cam: {},
   save: null, debug: false, map: false, msg: null, title: null, hintT: 900, fps: 60, time: 0,
-  rooms: ROOMS, boss: null, prompt: null, ending: 0,
+  rooms: ROOMS, boss: null, prompt: null, ending: 0, touch, dashNagT: 0,
 };
 const centre = (b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
 const say = (text, t = 150) => { s.msg = { text, t }; };
@@ -182,7 +186,7 @@ function things(inp) {
   for (const t of s.things) {
     const near = Math.abs(t.x - (p.x + p.w / 2)) < 1.4 && Math.abs(t.y - (p.y + p.h)) < 1;
     if (t.kind === 'bench' && near) {
-      s.prompt = { x: t.x, y: t.y - 2.6, text: 'atas: istirahat' };
+      s.prompt = { x: t.x, y: t.y - 2.6, text: s.touch ? 'geser stik ke atas: istirahat' : 'tekan atas: istirahat' };
       if (inp.upPressed && p.grounded) rest(t);
     }
     if (t.kind === 'shrine' && !t.taken && Math.abs(t.x - (p.x + p.w / 2)) < 1 && Math.abs(t.y - 0.5 - (p.y + p.h / 2)) < 1.5) {
@@ -243,7 +247,11 @@ function tick() {
   if (inp.restartPressed && s.debug) newGame();
   if (inp.mapPressed) s.map = !s.map;
   if (s.map) { consumePresses(); return; }
-  if (!s.save.dash) inp.dashPressed = false;
+  if (!s.save.dash && inp.dashPressed) {
+    inp.dashPressed = false;
+    if (s.dashNagT <= 0) { say('dash belum didapat. Cari di Kuil Gema: turun lewat Sumur Dalam, lalu ke kiri.', 200); s.dashNagT = 240; }
+  }
+  if (s.dashNagT > 0) s.dashNagT--;
   const p = s.player;
   for (const b of [p, ...s.enemies, ...fx.parts, ...s.shots]) { b.ox = b.x; b.oy = b.y; }
   if (fx.hitstop > 0) { fx.hitstop--; s.cam.ox = s.cam.x; s.cam.oy = s.cam.y; return; }

@@ -3,10 +3,12 @@
 <head>
 <meta charset=utf-8>
 <title>ASCII Metroidvania (prototipe)</title>
-<meta name=viewport content="width=device-width,initial-scale=1">
+<meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name=mobile-web-app-capable content=yes>
+<meta name=apple-mobile-web-app-capable content=yes>
 <meta name=theme-color content=#05070c>
 <style>
-html, body { margin: 0; height: 100%; background: #05070c; overflow: hidden; }
+html, body { margin: 0; height: 100%; background: #05070c; overflow: hidden; touch-action: none; overscroll-behavior: none; }
 body { display: flex; align-items: center; justify-content: center; }
 canvas { display: block; image-rendering: pixelated; }
 #err { color: #efe8d6; font: 16px monospace; padding: 2em; }

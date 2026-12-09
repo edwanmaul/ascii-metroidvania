@@ -31,3 +31,11 @@ export function readInput() {
 }
 export function consumePresses() { for (const k in pressed) pressed[k] = false; }
 export function anyHeld() { return Object.values(held).some(Boolean); }
+
+// Used by the on-screen touch controls.
+export function setHeld(action, on) {
+  if (on && !held[action]) pressed[action] = true;
+  held[action] = on;
+}
+export function tap(action) { pressed[action] = true; }
+export const isTouch = () => matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
