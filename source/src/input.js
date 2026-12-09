@@ -1,0 +1,31 @@
+const KEYS = {
+  ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
+  ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
+  KeyZ: 'jump', Space: 'jump', KeyK: 'jump',
+  KeyX: 'attack', KeyJ: 'attack',
+  KeyC: 'dash', ShiftLeft: 'dash', ShiftRight: 'dash', KeyL: 'dash',
+  Backquote: 'debug', F3: 'debug', KeyR: 'restart',
+};
+const held = {}, pressed = {};
+
+addEventListener('keydown', (e) => {
+  const a = KEYS[e.code];
+  if (!a) return;
+  e.preventDefault();
+  if (!e.repeat) pressed[a] = true;
+  held[a] = true;
+});
+addEventListener('keyup', (e) => { const a = KEYS[e.code]; if (a) held[a] = false; });
+addEventListener('blur', () => { for (const k in held) held[k] = false; });
+
+// What one physics tick sees. Presses stay latched until a tick has used them.
+export function readInput() {
+  return {
+    left: !!held.left, right: !!held.right, up: !!held.up, down: !!held.down,
+    jumpHeld: !!held.jump, jumpPressed: !!pressed.jump,
+    attackPressed: !!pressed.attack, dashPressed: !!pressed.dash,
+    debugPressed: !!pressed.debug, restartPressed: !!pressed.restart,
+  };
+}
+export function consumePresses() { for (const k in pressed) pressed[k] = false; }
+export function anyHeld() { return Object.values(held).some(Boolean); }
