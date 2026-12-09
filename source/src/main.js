@@ -10,7 +10,7 @@ import { Renderer } from './render.js';
 
 const level = new Level(TEST_ROOM);
 const renderer = new Renderer(document.querySelector('canvas'));
-const s = { player: null, enemies: [], cam: {}, debug: false, msg: null, hintT: 900, fps: 60 };
+const s = { player: null, enemies: [], cam: {}, debug: false, msg: null, hintT: 900, titleT: 360, fps: 60, time: 0 };
 
 function reset() {
   s.player = createPlayer(level.spawn);
@@ -31,8 +31,8 @@ const centre = (b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
 
 function emit(name) {
   const p = s.player, c = centre(p), feet = p.y + p.h;
-  if (name === 'jump') dust(c.x, feet, p.facing);
-  else if (name === 'land') { dust(c.x, feet, 1); dust(c.x, feet, -1); }
+  if (name === 'jump') { dust(c.x, feet, p.facing); p.squash = -0.22; }
+  else if (name === 'land') { dust(c.x, feet, 1); dust(c.x, feet, -1); p.squash = 0.25; }
   else if (name === 'dash') burst(c.x - p.facing, c.y, 6, { chars: '-=~', color: COLORS.rock[1], speed: 3, grav: 0, life: 14 });
   else if (name === 'pogo') { fx.hitstop = 2; burst(c.x, feet + 1, 6, { chars: '*+', color: COLORS.spike, speed: 6 }); }
   else if (name === 'spike') {
@@ -97,12 +97,17 @@ function tick() {
   for (const b of [p, ...s.enemies, ...fx.parts]) { b.ox = b.x; b.oy = b.y; }
   if (fx.hitstop > 0) { fx.hitstop--; s.cam.ox = s.cam.x; s.cam.oy = s.cam.y; return; }
   updatePlayer(p, inp, level, emit);
+  p.squash = (p.squash || 0) * 0.78;
+  p.trail = (p.trail || []).filter((t) => --t.life > 0);
+  if (p.dashT && p.anim % 2 === 0) p.trail.push({ x: p.x, y: p.y, facing: p.facing, life: 14 });
   for (const e of s.enemies) updateEnemy(e, level);
   combat();
   updateCamera(inp);
   updateFx(TICK);
   if (s.msg) s.msg.t--;
   if (s.hintT > 0) s.hintT--;
+  if (s.titleT > 0) s.titleT--;
+  s.time += TICK;
   consumePresses();
 }
 

@@ -22,10 +22,14 @@ export const CRAWLER = { speed: 2.5, hp: 3, respawnTicks: 300, knock: 9 };
 
 export const COLORS = {
   bg: '#05070c',
-  far1: '#101722', far2: '#151d2a', far3: '#243047', glint: '#2b4a55',
-  rock: ['#a7b0c2', '#6d7688', '#454d5e', '#2c3240', '#1d212b'],
-  rockTop: '#c4ccd9', oneway: '#b48a52', spike: '#dfe4ee',
-  player: '#efe8d6', playerHurt: '#ff6b5a', slash: '#ffffff',
-  crawler: '#ff8a3d', hit: '#ffffff',
-  hud: '#efe8d6', hudDim: '#3a4150', debug: '#7fd4c1',
+  far0: '#0c121c', far1: '#111a26', far2: '#16202e', glint: '#2b4a55',
+  rock: ['#9aa4b8', '#646e82', '#41495a', '#2a303d', '#1b1f28'],
+  rockTop: '#b9c3d3', oneway: '#b48a52', spike: '#e4e8f0',
+  moss: '#5f9a78', moss2: '#3f6d58', root: '#4a6a5c', bulb: '#8ff0dc',
+  hood: '#8b98b4', mask: '#f1ead8', eye: '#7fe8d6', cloak: '#5a6782', cloakTail: '#3f4a61', legs: '#a3adc2',
+  sword: '#dfe6f2', trail: '#4fb8c9',
+  playerHurt: '#ff6b5a', slash: '#ffffff', slashGlow: '#9ff3ff',
+  crawler: '#f08a4b', crawlerDark: '#b5582f', crawlerLeg: '#a0705a', crawlerEye: '#ffd76b',
+  hit: '#ffffff', spore: '#8ff0dc',
+  hud: '#f1ead8', hudGlow: '#9ff3ff', hudDim: '#363d4c', hudSub: '#9aa4b8', debug: '#7fd4c1',
 };
