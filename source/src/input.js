@@ -1,9 +1,9 @@
 const KEYS = {
-  ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
-  ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down',
-  KeyZ: 'jump', Space: 'jump', KeyK: 'jump',
-  KeyX: 'attack', KeyJ: 'attack',
-  KeyC: 'dash', ShiftLeft: 'dash', ShiftRight: 'dash', KeyL: 'dash',
+  KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
+  ArrowUp: 'up', KeyI: 'up', ArrowDown: 'down', KeyK: 'down', // aim the sword / look around
+  KeyW: 'jump', Space: 'jump', KeyZ: 'jump',
+  KeyS: 'attack', KeyX: 'attack', KeyJ: 'attack',
+  ShiftLeft: 'dash', ShiftRight: 'dash', KeyC: 'dash', KeyL: 'dash',
   Backquote: 'debug', F3: 'debug', KeyR: 'restart',
 };
 const held = {}, pressed = {};

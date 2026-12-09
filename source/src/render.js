@@ -230,7 +230,7 @@ export class Renderer {
     if (s.hintT > 0) {
       c.globalAlpha = Math.min(1, s.hintT / 60) * 0.85;
       this.font(c, n * 0.75); c.fillStyle = COLORS.hud;
-      c.fillText('<- -> gerak   Z lompat (tahan = tinggi)   X serang (+ atas/bawah)   C dash   bawah+Z turun   ` debug', (VIEW_W / 2) * n, (VIEW_H - 1.2) * n);
+      c.fillText('A D gerak   W lompat (tahan = tinggi)   S serang (+ panah atas/bawah)   Shift dash   bawah+W turun   ` debug', (VIEW_W / 2) * n, (VIEW_H - 1.2) * n);
       c.globalAlpha = 1;
     }
     if (s.debug) {

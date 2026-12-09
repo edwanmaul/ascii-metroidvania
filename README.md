@@ -8,11 +8,12 @@ Buka `index.html` di browser (Chrome, Edge, Firefox, Safari).
 
 | Aksi | Tombol |
 |---|---|
-| Gerak | ← → atau A D |
-| Lompat (tahan = lebih tinggi) | Z, Spasi atau K |
-| Serang (tahan ↑ atau ↓ untuk arah) | X atau J |
-| Dash | C, Shift atau L |
-| Turun dari platform `=` | ↓ + lompat |
+| Gerak | A D (atau ← →) |
+| Lompat (tahan = lebih tinggi) | W (atau Spasi) |
+| Serang | S |
+| Arah serangan ke atas / bawah | tahan ↑ / ↓ (atau I / K) sambil menekan S |
+| Dash | Shift (atau C) |
+| Turun dari platform `=` | ↓ + W |
 | Lihat ke atas/bawah | tahan ↑ / ↓ sambil diam |
 | Debug (kecepatan, tinggi lompatan) | ` atau F3 |
 | Ulang dari awal | R |

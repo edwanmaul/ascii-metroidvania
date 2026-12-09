@@ -26,10 +26,10 @@ RESULT:     (diisi setelah kamu playtest)
    karakter terang untuk yang bisa disentuh.
 
 ## Kontrol (desktop, keyboard)
-- Gerak: ← → atau A D
-- Lompat: Z / Spasi (tahan untuk lompatan tinggi)
-- Serang: X (bisa ke atas/bawah dengan ↑ ↓)
-- Dash: C (setelah didapat)
+- Gerak: A D (atau ← →)
+- Lompat: W (tahan untuk lompatan tinggi)
+- Serang: S, arah atas/bawah dengan tahan ↑ / ↓ (atau I / K)
+- Dash: Shift (setelah didapat)
 - Peta: Tab, Menu: Esc
 
 ## Gaya ASCII
