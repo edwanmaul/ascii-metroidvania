@@ -18,6 +18,7 @@ const CSS = `
 #b-jump { width: 19vmin; height: 19vmin; right: 4vmin; bottom: 6vmin; }
 #b-atk { width: 16vmin; height: 16vmin; right: 25vmin; bottom: 4vmin; }
 #b-dash { width: 14vmin; height: 14vmin; right: 9vmin; bottom: 28vmin; }
+#b-parry { width: 14vmin; height: 14vmin; right: 28vmin; bottom: 23vmin; font-size: 2.6vmin; }
 #b-map { right: 3vmin; top: 3vmin; }
 #b-full { right: 16vmin; top: 3vmin; }
 #rotate { position: fixed; inset: 0; z-index: 9; display: none; align-items: center; justify-content: center; text-align: center;
@@ -32,7 +33,7 @@ export function initTouch() {
   const root = document.createElement('div');
   root.id = 'touch';
   root.innerHTML = `<div id=stick><div id=knob><i></i></div></div>
-    <div class=btn id=b-jump>LOMPAT</div><div class=btn id=b-atk>SERANG</div><div class=btn id=b-dash>DASH</div>
+    <div class=btn id=b-jump>LOMPAT</div><div class=btn id=b-atk>SERANG</div><div class=btn id=b-dash>DASH</div><div class=btn id=b-parry>TANGKIS</div>
     <div class="btn small" id=b-map>PETA</div><div class="btn small" id=b-full>[ ]</div>`;
   document.body.append(root);
   const rot = document.createElement('div');
@@ -78,6 +79,7 @@ export function initTouch() {
   hold(root.querySelector('#b-jump'), 'jump');
   hold(root.querySelector('#b-atk'), 'attack');
   hold(root.querySelector('#b-dash'), 'dash');
+  hold(root.querySelector('#b-parry'), 'parry');
   root.querySelector('#b-map').addEventListener('pointerdown', (e) => { e.preventDefault(); tap('map'); });
   root.querySelector('#b-full').addEventListener('pointerdown', (e) => { e.preventDefault(); fullscreen(); });
 

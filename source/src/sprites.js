@@ -25,6 +25,8 @@ const CLOAK = {
   side: ['..cCCCCCCcSS', '.cCCCCCCCCSSS', '.cCCCCCCCCc.', 'cCCCCCCCCCCc', 'cCCCCCCCCCCc', '.cccccccccc.'],
   up: ['..cCCCCCCcS.', '.cCCCCCCCCS.', '.cCCCCCCCCc.', 'cCCCCCCCCCCc', 'cCCCCCCCCCCc', '.cccccccccc.'],
   down: ['..cCCCCCCc..', '.cCCCCCCCCc.', '.cCCCCCCCCc.', 'cCCCCSCCCCCc', 'cCCCCSCCCCCc', '.ccccSccccc.'],
+  parry: ['..cCCCCCCcS.', '.cCCCCCCCCSS', '.cCCCCCCCCSS', 'cCCCCCCCCCSc', 'cCCCCCCCCCCc', '.cccccccccc.'],
+  plunge: ['.cCCCCCCCc..', '.cCCCCCCCc..', '..cCCCCCc...', '..cCCCCCc...', '...cCSCc....', '....cSc.....'],
   dash: ['cccCCCCCCc..', 'ccCCCCCCCCcS', 'cCCCCCCCCCSS', 'ccCCCCCCCCc.', '..cccccccc..', '............'],
 };
 const LEGS = {
@@ -34,6 +36,7 @@ const LEGS = {
   tuck: ['...LLLLL....', '....LLL.....', '............', '............'],
   dash: ['............', '............', '............', '............'],
   down: ['...LLSLL....', '.....S......', '.....S......', '............'],
+  plunge: ['....LSL.....', '.....S......', '.....S......', '.....S......'],
 };
 const pose = (head, cloak, legs) => [...head, ...SCARF, ...cloak, ...legs];
 const PLAYER = {
@@ -48,6 +51,8 @@ const PLAYER = {
   up: pose(HEAD, CLOAK.up, LEGS.idle),
   down: pose(HEAD, CLOAK.down, LEGS.down),
   hurt: pose(HEAD_HURT, CLOAK.flare, LEGS.run1),
+  parry: pose(HEAD, CLOAK.parry, LEGS.idle),
+  plunge: pose(HEAD, CLOAK.plunge, LEGS.plunge),
 };
 const CRAWLER_PAL = { o: '#9c4a26', O: '#e07a3c', d: '#ffc07a', y: '#ffe27a', l: '#8a5a48' };
 const SHELL = [

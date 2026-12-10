@@ -314,7 +314,7 @@ export class Renderer {
     // projectiles
     for (const sh of s.shots) {
       const x = X(lerp(sh.ox, sh.x, alpha) + sh.w / 2), y = Y(lerp(sh.oy, sh.y, alpha) + sh.h / 2);
-      const col = sh.kind === 'wave' ? '#ffb36b' : sh.kind === 'seed' ? '#ffd76b' : '#c9f27a';
+      const col = sh.friendly ? '#cfe9ff' : sh.kind === 'wave' ? '#ffb36b' : sh.kind === 'seed' ? '#ffd76b' : '#c9f27a';
       c.fillStyle = col;
       if (sh.kind === 'wave') { for (let k = -4; k <= 4; k++) c.fillRect(x + k, y + 3 - Math.round(Math.abs(Math.sin(time * 20 + k)) * (5 - Math.abs(k) / 2)), 1, 4); }
       else { c.fillRect(x - 2, y - 1, 4, 3); c.fillRect(x - 1, y - 2, 2, 5); c.fillStyle = '#fff'; c.fillRect(x - 1, y - 1, 2, 2); }
@@ -326,7 +326,7 @@ export class Renderer {
     const pose = this.pose(p), side = p.facing < 0 ? 'l' : 'r';
     for (const t of p.trail || []) {
       if (t.life < 5) continue;
-      const g = sp.ghost.dash[t.facing < 0 ? 'l' : 'r'];
+      const g = sp.ghost[t.pose || 'dash'][t.facing < 0 ? 'l' : 'r'];
       const w = g.width * SPR_P, h = g.height * SPR_P;
       c.globalAlpha = t.life / 14; c.drawImage(g, X(t.x + p.w / 2) - w / 2, Y(t.y + p.h) - h, w, h); c.globalAlpha = 1;
     }
@@ -336,7 +336,22 @@ export class Renderer {
       c.drawImage(img, X(px + p.w / 2) - (w >> 1), Y(py + p.h) - h, w, h);
     }
     const pcx = X(px + p.w / 2), pcy = Y(py + p.h / 2);
-    if (!p.knockT) lights.push([pcx + EYE.x * p.facing, Y(py + p.h) + EYE.y, 9, 0.9, C.eye]);
+    if (!p.knockT) lights.push([pcx + EYE.x * p.facing, Y(py + p.h) + EYE.y, 9, 0.9, p.riposte > 0 ? '#ffb36b' : C.eye]);
+    if (p.parryT > 0) {
+      // a bright crescent in front while the parry window is open
+      c.fillStyle = (p.parryT >> 1) & 1 ? '#ffffff' : '#cfe9ff';
+      for (let a = -1.1; a <= 1.1; a += 0.06) {
+        const r = 11 * K;
+        c.fillRect(Math.round(pcx + p.facing * Math.cos(a) * r * 0.6), Math.round(pcy + Math.sin(a) * r), 2, 1);
+      }
+      lights.push([pcx + p.facing * 6 * K, pcy, 30 * K, 0.9, '#cfe9ff']);
+    }
+    if (p.riposte > 0 && (p.anim >> 2) & 1) { c.fillStyle = '#ffb36b'; c.fillRect(pcx + p.facing * 6, pcy - 4 + ((p.anim >> 1) % 6), 1, 1); }
+    if (p.plunge === 2) {
+      c.fillStyle = '#cfe9ff';
+      for (let k = 0; k < 10; k++) c.fillRect(pcx - 4 + ((k * 7) % 9), Y(py) - 4 - ((k * 13 + p.anim * 5) % 26), 1, 3);
+      lights.push([pcx, Y(py + p.h), 30 * K, 0.8, '#cfe9ff']);
+    }
     lights.unshift([pcx, pcy - 3, 95 * K, 0.95, C.lantern]);
 
     // sword arc
@@ -394,6 +409,9 @@ export class Renderer {
 
   pose(p) {
     if (p.knockT) return 'hurt';
+    if (p.plunge) return 'plunge';
+    if (p.parryT || p.parryLag > 8) return 'parry';
+    if (p.landLag) return 'down';
     if (p.dashT) return 'dash';
     if (p.atkT > 4) return p.atkDir;
     if (!p.grounded) return p.vy < 0 ? 'rise' : 'fall';
@@ -461,8 +479,8 @@ export class Renderer {
     }
     if (s.hintT > 0) {
       const a = Math.min(1, s.hintT / 60);
-      const text = s.touch ? 'stik kiri: gerak, arahkan serangan, turun (bawah + lompat)  ·  tahan LOMPAT untuk lompat tinggi'
-        : 'A D gerak  ·  W lompat (tahan = tinggi)  ·  S serang (+ panah atas/bawah)  ·  Shift dash  ·  bawah+W turun  ·  Tab peta  ·  ` debug';
+      const text = s.touch ? 'stik kiri: gerak dan arah serangan  ·  di udara: stik bawah + LOMPAT = hujam  ·  TANGKIS tepat sebelum kena'
+        : 'A D gerak  ·  W lompat  ·  S serang (+ panah atas/bawah)  ·  E tangkis  ·  di udara bawah+W hujam  ·  Shift dash  ·  Tab peta';
       this.font(c, n * 0.42);
       const w = c.measureText(text).width + n * 1.4;
       c.globalAlpha = a * 0.75; c.fillStyle = '#0b0f18';
@@ -480,7 +498,7 @@ export class Renderer {
       [
         `fps ${s.fps.toFixed(0)}   grid ${COLS}x${ROWS}, ${this.px}px per char`,
         `pos ${p.x.toFixed(2)}, ${p.y.toFixed(2)}   vel ${p.vx.toFixed(1)}, ${p.vy.toFixed(1)}`,
-        `ground ${p.grounded ? 1 : 0}  air ${Math.min(p.airT, 99)}t  buffer ${p.buffer}  airdash ${p.airDash ? 1 : 0}  dashCd ${p.dashCd}`,
+        `ground ${p.grounded ? 1 : 0}  air ${Math.min(p.airT, 99)}t  buffer ${p.buffer}  dashCd ${p.dashCd}  parry ${p.parryT}/${p.parryCd}  riposte ${p.riposte}  plunge ${p.plunge}`,
         `lompatan terakhir: tinggi ${j.height.toFixed(2)} tile, ke puncak ${j.apexTime.toFixed(2)} s`,
         `saat debug: R = mulai baru (hapus progres)`,
       ].forEach((t, i) => c.fillText(t, 0.7 * n, (2.7 + i * 0.58) * n));

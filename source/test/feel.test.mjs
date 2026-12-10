@@ -26,7 +26,7 @@ const ROOM = `
 #########^^^^^^^^^^##########
 ##############################`;
 
-const none = () => ({ left: false, right: false, up: false, down: false, jumpHeld: false, jumpPressed: false, attackPressed: false, dashPressed: false });
+const none = () => ({ left: false, right: false, up: false, down: false, jumpHeld: false, jumpPressed: false, attackPressed: false, dashPressed: false, parryPressed: false });
 function setup() {
   const lv = new Level(ROOM), p = createPlayer(lv.spawn), events = [];
   const step = (inp = {}) => updatePlayer(p, { ...none(), ...inp }, lv, (e) => events.push(e));
@@ -100,4 +100,28 @@ test('down-slash on spikes bounces the player up (pogo)', () => {
   step({ down: true, attackPressed: true });
   for (let i = 0; i < 4; i++) step({ down: true });
   assert.ok(events.includes('pogo') && p.vy < 0, 'should bounce');
+});
+
+test('plunge: down + jump in the air dives fast and lands with a shock', () => {
+  const { p, step, events } = setup();
+  step({ jumpPressed: true, jumpHeld: true });
+  for (let t = 0; t < 12; t++) step({ jumpHeld: true });
+  step({ down: true, jumpPressed: true });
+  for (let t = 0; t < P.plungeHang + 2; t++) step({ down: true });
+  assert.equal(p.plunge, 2, 'diving');
+  assert.ok(p.vy >= P.plungeSpeed - 1e-6, `vy ${p.vy}`);
+  for (let t = 0; t < 30 && !events.includes('plungeLand'); t++) step();
+  assert.ok(events.includes('plungeLand') && p.grounded && p.landLag > 0);
+  step({ jumpPressed: true, jumpHeld: true });
+  assert.ok(p.vy >= 0, 'no jump during landing lag');
+});
+
+test('parry opens a short window and has a cooldown', () => {
+  const { p, step, events } = setup();
+  step({ parryPressed: true });
+  assert.ok(p.parryT > 0 && events.includes('parry'));
+  for (let t = 0; t < P.parryTicks; t++) step();
+  assert.equal(p.parryT, 0);
+  step({ parryPressed: true });
+  assert.equal(p.parryT, 0, 'still cooling down');
 });

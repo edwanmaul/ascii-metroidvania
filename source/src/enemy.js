@@ -22,7 +22,7 @@ export function resetEnemy(e) {
   Object.assign(e, {
     x: e.def.x - e.w / 2, y: e.def.y - e.h - (e.type === 'flyer' ? 0.6 : 0), vx: 0, vy: 0, dir: -1, knockVx: 0,
     hp: KINDS[e.type].hp, flash: 0, dead: false, respawn: 0, grounded: false, cd: 90, wind: 0, aggro: false,
-    state: 'sleep', t: 0, phase: 1,
+    state: 'sleep', t: 0, phase: 1, stun: 0,
   });
   e.ox = e.x; e.oy = e.y;
 }
@@ -37,6 +37,13 @@ export function updateEnemy(e, lv, w) {
   e.anim++;
   if (e.flash > 0) e.flash--;
   e.knockVx *= 0.82;
+  if (e.stun > 0 && e.type !== 'boss') {
+    // staggered by a parry: slide back, fall, do nothing else
+    e.stun--;
+    moveX(e, e.knockVx * TICK, lv);
+    if (e.type !== 'flyer') { e.vy = Math.min(e.vy + G_RISE * TICK, 20); moveY(e, e.vy * TICK, lv); if (e.grounded) e.vy = 0; }
+    return;
+  }
   UPDATE[e.type](e, lv, w);
 }
 
@@ -147,9 +154,17 @@ const set = (e, state, t) => { e.state = state; e.t = t; };
 // Wake the boss up for the fight.
 export function wakeBoss(e) { if (e.state === 'sleep') { e.state = 'wait'; e.t = 50; } }
 
+// Staggered by a parry. The boss is knocked out of a charge or a wind-up.
+export function stagger(e, dir) {
+  e.flash = 6;
+  if (e.type === 'boss') { e.state = 'stun'; e.t = 70; e.vx = 0; return; }
+  e.stun = 45; e.knockVx = dir * 14; e.wind = 0;
+  if (e.type === 'flyer') { e.vx = 0; e.vy = 0; }
+}
+
 // Returns true when the hit kills it.
-export function hitEnemy(e, dir) {
-  e.hp--; e.flash = 8; e.knockVx = dir * e.knock;
+export function hitEnemy(e, dir, dmg = 1) {
+  e.hp -= dmg; e.flash = 8; e.knockVx = dir * e.knock;
   if (e.type === 'flyer') { e.vx = dir * 6; e.vy = -2; }
   if (e.hp <= 0) { e.dead = true; e.respawn = RESPAWN_TICKS; return true; }
   return false;
@@ -163,6 +178,7 @@ export function updateShots(shots, lv) {
     s.x += s.vx * TICK; s.y += s.vy * TICK; s.life--;
     const cx = Math.floor(s.x + s.w / 2), cy = Math.floor(s.y + s.h / 2);
     if (lv.solid(cx, cy)) s.life = 0;
+    if (s.friendly && s.life > 90) s.life = 90;
   }
   return shots.filter((s) => s.life > 0);
 }

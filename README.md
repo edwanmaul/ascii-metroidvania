@@ -12,6 +12,8 @@ Buka `index.html` di browser yang mendukung WebGL2 (Chrome, Edge, Firefox, Safar
 | Lompat (tahan = lebih tinggi) | W (atau Spasi) |
 | Serang | S |
 | Arah serangan ke atas / bawah | tahan ↑ / ↓ (atau I / K) sambil menekan S |
+| Tangkis (parry): tepat sebelum kena serangan atau proyektil | E (atau Q) |
+| Hujam ke bawah (plunge): di udara | ↓ + W |
 | Dash (setelah didapat di Kuil Gema) | Shift (atau C) |
 | Istirahat di bangku (pulihkan nyawa + simpan) | ↑ saat berdiri di bangku |
 | Peta | Tab atau M |
@@ -21,6 +23,10 @@ Buka `index.html` di browser yang mendukung WebGL2 (Chrome, Edge, Firefox, Safar
 | Mulai baru (hapus progres) | ` lalu R |
 
 Tebasan ke bawah ke duri `^` atau musuh membuatmu memantul (pogo).
+
+Tangkisan yang tepat membuat musuh terhuyung (boss berhenti menyeruduk), memantulkan biji dan
+gelombang kembali ke penembaknya, dan serangan berikutnya memberi 2x damage. Hujaman ke bawah
+melukai yang ditabraknya (2 damage, lalu memantul) dan membuat gelombang kejut saat mendarat.
 
 ## Isi irisan
 Enam ruangan: Gua Masuk, Lorong Lumut, Sumur Dalam, Kuil Gema (dash + bangku), Jurang Gema

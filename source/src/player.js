@@ -10,6 +10,8 @@ export function createPlayer(spawn) {
     airT: 99, buffer: 0, jumping: false, dropT: 0,
     dashT: 0, dashCd: 0, airDash: true,
     atkT: 0, atkCd: 0, atkDir: 'side', hitIds: new Set(), atkBounced: false, recoilT: 0,
+    parryT: 0, parryCd: 0, parryLag: 0, riposte: 0,
+    plunge: 0, landLag: 0, // plunge: 0 = off, 1 = hanging, 2 = diving
     hp: P.maxHp, inv: 0, knockT: 0, anim: 0,
     jump: { on: false, startY: 0, minY: 0, t: 0, apexT: 0, height: 0, apexTime: 0 },
   };
@@ -21,6 +23,7 @@ export function createPlayer(spawn) {
 export function placeAt(p, spawn) {
   p.x = spawn.x - P.w / 2; p.y = spawn.y - P.h; p.ox = p.x; p.oy = p.y;
   p.vx = p.vy = 0; p.dashT = p.knockT = p.atkT = p.recoilT = 0;
+  p.plunge = p.landLag = p.parryT = p.parryLag = 0;
 }
 
 // The sword's hitbox while the swing is active, or null.
@@ -49,8 +52,18 @@ export function hurt(p, fromX) {
   p.hp--; p.inv = P.iframes; p.knockT = P.knockTicks;
   const dir = Math.sign(p.x + p.w / 2 - fromX) || -p.facing;
   p.vx = dir * P.knockX; p.vy = -P.knockY;
-  p.dashT = 0; p.atkT = 0; p.jumping = false;
+  p.dashT = 0; p.atkT = 0; p.jumping = false; p.plunge = 0; p.parryT = 0; p.riposte = 0;
   return true;
+}
+
+// A successful parry: a moment of safety and a stronger next swing.
+export function parried(p) {
+  p.parryT = 0; p.parryLag = 0; p.parryCd = 8; p.inv = Math.max(p.inv, 24); p.riposte = P.riposteTicks;
+}
+
+// End a plunge early (it hit something on the way down) and bounce off it.
+export function plungeBounce(p) {
+  p.plunge = 0; p.vy = -V_JUMP * 0.7; p.airDash = true; p.jumping = false;
 }
 
 // inp: { left, right, up, down, jumpHeld, jumpPressed, attackPressed, dashPressed }
@@ -63,10 +76,30 @@ export function updatePlayer(p, inp, lv, emit = () => {}) {
   if (p.atkCd > 0) p.atkCd--;
   if (p.atkT > 0) p.atkT--;
   if (p.inv > 0) p.inv--;
+  if (p.parryT > 0) p.parryT--; else if (p.parryLag > 0) p.parryLag--;
+  if (p.parryCd > 0) p.parryCd--;
+  if (p.riposte > 0) p.riposte--;
+  if (p.landLag > 0) p.landLag--;
   const dir = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
 
+  const busy = p.knockT || p.dashT || p.plunge || p.landLag;
+
+  // parry: a short window that turns aside hits and shots
+  if (inp.parryPressed && !p.parryCd && !busy) {
+    p.parryT = P.parryTicks; p.parryLag = P.parryRecover; p.parryCd = P.parryCooldown; p.atkT = 0;
+    if (dir) p.facing = dir;
+    emit('parry');
+  }
+
+  // plunge: down + jump in the air; hang for a beat, then drop like a stone
+  if (inp.down && inp.jumpPressed && !p.grounded && p.airT > 2 && !busy) {
+    p.plunge = 1; p.plungeT = P.plungeHang; p.buffer = 0; p.atkT = 0; p.parryT = 0; p.jumping = false;
+    p.vx = 0; p.vy = 0;
+    emit('plungeStart');
+  }
+
   // dash
-  if (inp.dashPressed && !p.dashCd && !p.dashT && !p.knockT && (p.grounded || p.airDash)) {
+  if (inp.dashPressed && !p.plunge && !p.landLag && !p.dashCd && !p.dashT && !p.knockT && (p.grounded || p.airDash)) {
     if (dir) p.facing = dir;
     p.dashT = P.dashTicks; p.atkT = 0; p.jumping = false; p.recoilT = 0;
     if (!p.grounded) p.airDash = false;
@@ -74,7 +107,12 @@ export function updatePlayer(p, inp, lv, emit = () => {}) {
   }
 
   // horizontal control
-  if (p.knockT > 0) p.knockT--;
+  if (p.plunge) {
+    p.vx = 0;
+    if (p.plunge === 1) { p.vy = 0; if (--p.plungeT <= 0) { p.plunge = 2; p.vy = P.plungeSpeed; } }
+    else p.vy = P.plungeSpeed;
+  } else if (p.knockT > 0) p.knockT--;
+  else if (p.landLag > 0 || p.parryT > 0 || p.parryLag > 0) p.vx *= 0.6;
   else if (p.dashT > 0) {
     p.dashT--; p.vx = p.facing * P.dashSpeed; p.vy = 0;
     if (!p.dashT) { p.vx = p.facing * P.runSpeed; p.dashCd = P.dashCooldown; }
@@ -92,7 +130,7 @@ export function updatePlayer(p, inp, lv, emit = () => {}) {
   }
 
   // jump (buffered press + coyote time)
-  if (!p.dashT && !p.knockT && p.buffer > 0 && p.airT <= P.coyoteTicks) {
+  if (!p.dashT && !p.knockT && !p.plunge && !p.landLag && p.buffer > 0 && p.airT <= P.coyoteTicks) {
     p.vy = -V_JUMP; p.buffer = 0; p.airT = 99; p.jumping = true; p.grounded = false;
     Object.assign(p.jump, { on: true, startY: p.y, minY: p.y, t: 0, apexT: 0 });
     emit('jump');
@@ -101,7 +139,7 @@ export function updatePlayer(p, inp, lv, emit = () => {}) {
   if (p.vy >= 0) p.jumping = false;
 
   // gravity: heavier on the way down, lighter at the apex while jump is held
-  if (!p.dashT) {
+  if (!p.dashT && !p.plunge) {
     let g = p.vy < 0 ? G_RISE : G_RISE * P.fallMul;
     if (inp.jumpHeld && Math.abs(p.vy) < V_JUMP * P.apexHangFrac) g *= P.apexHangMul;
     p.vy = Math.min(p.vy + g * TICK, P.termVel);
@@ -116,6 +154,7 @@ export function updatePlayer(p, inp, lv, emit = () => {}) {
   if (p.dropT > 0) p.dropT--;
   if (p.hitCeil && !cornerCorrect(p, lv, wantY)) { p.vy = 0; p.jumping = false; }
   if (p.grounded) {
+    if (p.plunge) { p.plunge = 0; p.landLag = P.plungeLag; emit('plungeLand'); }
     p.vy = 0; p.airDash = true;
     if (!wasGrounded) {
       emit('land');
@@ -129,7 +168,7 @@ export function updatePlayer(p, inp, lv, emit = () => {}) {
   }
 
   // attack
-  if (inp.attackPressed && !p.atkCd && !p.dashT && !p.knockT) {
+  if (inp.attackPressed && !p.atkCd && !busy && !p.parryT && !p.parryLag) {
     p.atkDir = inp.up ? 'up' : inp.down && !p.grounded ? 'down' : 'side';
     p.atkT = P.attackTicks; p.atkCd = P.attackCooldown; p.hitIds = new Set(); p.atkBounced = false;
     emit('swing');

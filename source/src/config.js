@@ -14,6 +14,8 @@ export const P = {
   dashSpeed: 24, dashTicks: 9, dashCooldown: 30,
   attackTicks: 16, attackFrom: 1, attackTo: 7, attackCooldown: 20,
   pogoMul: 0.8, recoil: 7, recoilTicks: 6,
+  parryTicks: 10, parryCooldown: 36, parryRecover: 14, riposteTicks: 90, // parry window, then a 2x counter
+  plungeHang: 6, plungeSpeed: 30, plungeLag: 12, plungeRadius: 3, // dive: brief hang, fast drop, landing shock
   maxHp: 5, iframes: 70, knockTicks: 10, knockX: 9, knockY: 9,
 };
 export const G_RISE = (2 * P.jumpHeight) / P.apexTime ** 2;

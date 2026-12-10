@@ -2,8 +2,8 @@ import { TICK, VIEW_W, VIEW_H, COLORS, P, V_JUMP } from './config.js';
 import { Level } from './level.js';
 import { ROOMS, START_ROOM } from './rooms.js';
 import { overlap } from './physics.js';
-import { createPlayer, updatePlayer, attackBox, pogo, recoil, hurt, placeAt } from './player.js';
-import { createEnemy, updateEnemy, hitEnemy, wakeBoss, updateShots } from './enemy.js';
+import { createPlayer, updatePlayer, attackBox, pogo, recoil, hurt, placeAt, parried, plungeBounce } from './player.js';
+import { createEnemy, updateEnemy, hitEnemy, wakeBoss, updateShots, stagger } from './enemy.js';
 import { fx, burst, dust, shake, updateFx } from './fx.js';
 import { readInput, consumePresses, isTouch } from './input.js';
 import { initTouch } from './touch.js';
@@ -131,6 +131,9 @@ function emit(name, who) {
     placeAt(p, { x: p.safe.x + p.w / 2, y: p.safe.y + p.h });
     if (p.hp <= 0) die();
   } else if (name === 'spit') { const e = centre(who); burst(e.x, e.y - 0.4, 4, { color: '#c9f27a', speed: 3, life: 14 }); }
+  else if (name === 'parry') burst(c.x + p.facing * 0.8, c.y, 3, { chars: '|', color: '#cfe9ff', speed: 1, grav: 0, life: 8 });
+  else if (name === 'plungeStart') burst(c.x, c.y - 0.5, 6, { color: '#cfe9ff', speed: 3, grav: 0, life: 10 });
+  else if (name === 'plungeLand') plungeShock();
   else if (name === 'roar') shake(0.5);
   else if (name === 'bonk') { shake(1.1); fx.hitstop = 4; const e = centre(who); burst(e.x + who.dir * 1.8, e.y, 16, { color: COLORS.rock[1], speed: 7 }); }
   else if (name === 'slam') { shake(0.9); const e = centre(who); burst(e.x, who.y + who.h, 18, { color: COLORS.rock[0], speed: 8, up: 3 }); }
@@ -148,12 +151,30 @@ function combat() {
     burst(c.x, c.y, 10, { chars: 'x+*', color: COLORS.playerHurt });
     if (p.hp <= 0) die();
   };
+  const parryOk = (fromX) => {
+    parried(p);
+    fx.hitstop = 9; shake(0.45); fx.flash = 4; fx.flashColor = '#cfe9ff';
+    const c = centre(p);
+    burst(c.x + Math.sign(fromX - c.x) * 0.8, c.y, 16, { chars: '*+', color: '#ffffff', speed: 9, grav: 0, life: 18 });
+    say('TANGKIS!  serangan berikutnya 2x', 70);
+  };
   for (const e of s.enemies) {
     if (e.dead) continue;
+    // a plunge hits whatever it lands on, then bounces off
+    if (p.plunge === 2 && overlap({ x: p.x - 0.2, y: p.y + 0.5, w: p.w + 0.4, h: p.h }, e)) {
+      const killed = hitEnemy(e, 0, 2), c = centre(e);
+      fx.hitstop = 6; shake(0.6);
+      burst(c.x, c.y, 14, { color: '#ffffff', up: 4 });
+      plungeBounce(p);
+      if (killed && e.type === 'boss') bossDefeated();
+      continue;
+    }
     if (box && !p.hitIds.has(e) && overlap(box, e)) {
       p.hitIds.add(e);
       const dir = p.atkDir === 'side' ? p.facing : Math.sign(e.x - p.x) || p.facing;
-      const killed = hitEnemy(e, dir), c = centre(e);
+      const dmg = p.riposte > 0 ? 2 : 1;
+      if (dmg === 2) p.riposte = 0;
+      const killed = hitEnemy(e, dir, dmg), c = centre(e);
       fx.hitstop = killed ? (e.type === 'boss' ? 30 : 6) : 3;
       shake(killed ? 0.6 : 0.25);
       const col = { crawler: '#e07a3c', flyer: '#b48cf0', spitter: '#7fd08a', boss: '#ffb36b' }[e.type];
@@ -162,15 +183,56 @@ function combat() {
       else if (p.atkDir === 'side') recoil(p);
       if (killed && e.type === 'boss') bossDefeated();
     }
-    if (!e.dead && overlap(body, e)) { hurtBy(e.x + e.w / 2); if (s.player !== p) return; }
+    if (!e.dead && overlap(body, e)) {
+      if (p.parryT > 0) { parryOk(e.x + e.w / 2); stagger(e, Math.sign(e.x + e.w / 2 - (p.x + p.w / 2)) || p.facing); continue; }
+      hurtBy(e.x + e.w / 2); if (s.player !== p) return;
+    }
   }
   for (const sh of s.shots) {
+    if (sh.friendly) {
+      // a parried shot flies back and hurts enemies
+      for (const e of s.enemies) {
+        if (e.dead || !overlap(sh, e)) continue;
+        sh.life = 0;
+        const killed = hitEnemy(e, Math.sign(sh.vx) || 1, 2), c = centre(e);
+        burst(c.x, c.y, 10, { color: '#cfe9ff', up: 3 }); fx.hitstop = 4;
+        if (killed && e.type === 'boss') bossDefeated();
+        break;
+      }
+      continue;
+    }
     if (box && overlap(box, sh)) { sh.life = 0; burst(sh.x, sh.y, 5, { color: '#ffffff', speed: 4, life: 12 }); fx.hitstop = 2; if (p.atkDir === 'down') pogo(p); continue; }
+    if (overlap({ x: body.x - 0.3, y: body.y - 0.2, w: body.w + 0.6, h: body.h + 0.2 }, sh) && p.parryT > 0) {
+      parryOk(sh.x);
+      sh.friendly = true; sh.kind = sh.kind === 'wave' ? 'wave' : 'orb';
+      const sp = Math.max(9, Math.hypot(sh.vx, sh.vy) * 1.3);
+      const back = Math.sign(sh.vx) ? -Math.sign(sh.vx) : -p.facing;
+      sh.vx = back * sp; sh.vy = sh.kind === 'wave' ? 0 : -1;
+      continue;
+    }
     if (overlap(body, sh)) { sh.life = 0; hurtBy(sh.x); if (s.player !== p) return; }
   }
 }
 
+// landing from a plunge: a shockwave along the ground
+function plungeShock() {
+  const p = s.player, c = centre(p), feet = p.y + p.h;
+  fx.hitstop = 5; shake(0.9);
+  for (let i = 0; i < 2; i++) burst(c.x + (i ? 1 : -1) * 0.6, feet - 0.1, 12, { chars: '~=-', color: '#cfe9ff', speed: 9, up: 2, grav: 30, life: 22 });
+  for (const e of s.enemies) {
+    if (e.dead) continue;
+    const ec = centre(e);
+    if (Math.abs(ec.x - c.x) < P.plungeRadius && e.y + e.h > feet - 2 && e.y < feet + 0.5) {
+      const killed = hitEnemy(e, Math.sign(ec.x - c.x) || 1, 2);
+      burst(ec.x, ec.y, 10, { color: '#ffffff', up: 4 });
+      if (killed && e.type === 'boss') bossDefeated();
+    }
+  }
+  for (const sh of s.shots) if (!sh.friendly && Math.abs(sh.x - c.x) < P.plungeRadius && Math.abs(sh.y - feet) < 1.5) sh.life = 0;
+}
+
 function bossDefeated() {
+  if (s.save.bossDead) return;
   s.save.bossDead = true;
   s.level.locked = false;
   writeSave(s.save);
@@ -259,7 +321,7 @@ function tick() {
   if (s.player !== p) return consumePresses(); // died and respawned
   p.squash = (p.squash || 0) * 0.78;
   p.trail = (p.trail || []).filter((t) => --t.life > 0);
-  if (p.dashT && p.anim % 2 === 0) p.trail.push({ x: p.x, y: p.y, facing: p.facing, life: 14 });
+  if ((p.dashT || p.plunge === 2) && p.anim % 2 === 0) p.trail.push({ x: p.x, y: p.y, facing: p.facing, life: 14, pose: p.plunge ? 'plunge' : 'dash' });
   const world = { player: p, shots: s.shots, emit };
   for (const e of s.enemies) updateEnemy(e, s.level, world);
   s.shots = updateShots(s.shots, s.level);

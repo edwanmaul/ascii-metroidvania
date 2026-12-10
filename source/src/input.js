@@ -3,6 +3,7 @@ const KEYS = {
   ArrowUp: 'up', KeyI: 'up', ArrowDown: 'down', KeyK: 'down', // aim the sword / look around
   KeyW: 'jump', Space: 'jump', KeyZ: 'jump',
   KeyS: 'attack', KeyX: 'attack', KeyJ: 'attack',
+  KeyE: 'parry', KeyQ: 'parry', KeyU: 'parry',
   ShiftLeft: 'dash', ShiftRight: 'dash', KeyC: 'dash', KeyL: 'dash',
   Tab: 'map', KeyM: 'map',
   Backquote: 'debug', F3: 'debug', KeyR: 'restart',
@@ -24,7 +25,7 @@ export function readInput() {
   return {
     left: !!held.left, right: !!held.right, up: !!held.up, down: !!held.down,
     jumpHeld: !!held.jump, jumpPressed: !!pressed.jump,
-    attackPressed: !!pressed.attack, dashPressed: !!pressed.dash,
+    attackPressed: !!pressed.attack, dashPressed: !!pressed.dash, parryPressed: !!pressed.parry,
     upPressed: !!pressed.up, mapPressed: !!pressed.map,
     debugPressed: !!pressed.debug, restartPressed: !!pressed.restart,
   };
