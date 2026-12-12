@@ -9,6 +9,8 @@ import { readInput, consumePresses, isTouch } from './input.js';
 import { initTouch } from './touch.js';
 import { Renderer } from './render.js';
 import { loadSave, writeSave, clearSave } from './save.js';
+import { createPrologue, prologueKey, updatePrologue } from './prologue.js';
+import { TEXT, FRAGMENTS } from './story.js';
 
 let renderer;
 try { renderer = new Renderer(document.querySelector('canvas')); }
@@ -21,10 +23,11 @@ const ROOM = Object.fromEntries(ROOMS.map((r) => [r.id, r]));
 const s = {
   room: null, level: null, player: null, enemies: [], things: [], shots: [], cam: {},
   save: null, debug: false, map: false, msg: null, title: null, hintT: 900, fps: 60, time: 0,
-  rooms: ROOMS, boss: null, prompt: null, ending: 0, touch, dashNagT: 0,
+  rooms: ROOMS, boss: null, prompt: null, ending: 0, touch, dashNagT: 0, whisper: null, prologue: null,
 };
 const centre = (b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
 const say = (text, t = 150) => { s.msg = { text, t }; };
+const whisper = (text, t = 360) => { s.whisper = { text, t }; };
 
 // ---- rooms ----------------------------------------------------------------------------------
 
@@ -33,13 +36,17 @@ function enterRoom(id, at) {
   s.room = room;
   s.level = new Level(room.map, room);
   s.level.locked = false;
+  for (const k of s.save.broken[id] || []) s.level.smash(k % s.level.w, Math.floor(k / s.level.w));
   s.save.visited[id] = true;
   s.enemies = []; s.things = []; s.shots = []; s.boss = null;
+  let frag = ROOMS.indexOf(room);
   for (const t of s.level.things) {
     if (t.type === 'bench') s.things.push({ ...t, kind: 'bench' });
+    else if (t.type === 'note') s.things.push({ ...t, kind: 'note', text: (room.notes || [])[s.things.filter((q) => q.kind === 'note').length] || '' });
+    else if (t.type === 'mural') s.things.push({ ...t, kind: 'mural', melt: s.save.melted ? 1 : null });
     else if (t.type === 'shrine') { if (!s.save.dash) s.things.push({ ...t, kind: 'shrine' }); }
     else if (t.type === 'boss') { if (!s.save.bossDead) s.enemies.push((s.boss = createEnemy(t))); }
-    else s.enemies.push(createEnemy(t));
+    else s.enemies.push(Object.assign(createEnemy(t), { frag: FRAGMENTS[frag++ % FRAGMENTS.length] }));
   }
   if (!s.player) s.player = createPlayer(s.level.spawn);
   const p = s.player;
@@ -88,11 +95,11 @@ function rest(bench) {
   writeSave(s.save);
   s.enemies.forEach((e) => { if (e.type !== 'boss') { e.respawn = 1; e.dead = true; } });
   burst(bench.x, bench.y - 1, 14, { chars: '*+.', color: '#9ff5e2', speed: 4, up: 3, grav: -2, life: 50 });
-  say('beristirahat... nyawa pulih, progres tersimpan');
+  say(TEXT.rest);
 }
 
 function die() {
-  say('kamu tumbang... bangkit di bangku terakhir', 180);
+  say(TEXT.fall, 180);
   fx.flash = 14; fx.flashColor = '#000';
   s.player = null;
   respawnAtBench();
@@ -115,6 +122,29 @@ function newGame() {
   s.player = null;
   s.ending = 0;
   enterRoom(START_ROOM);
+  startPrologue();
+}
+
+// ---- prologue --------------------------------------------------------------------------------
+
+function startPrologue() { s.prologue = createPrologue(touch); }
+function onPrologueKey(e) {
+  if (!s.prologue || e.repeat || (e.target && e.target.tagName === 'INPUT')) return;
+  const k = e.key && e.key.length === 1 ? e.key.toUpperCase() : null;
+  if (s.prologue.step === 'whisper') prologueKey(s.prologue, null);
+  else if (k && k >= 'A' && k <= 'Z') prologueKey(s.prologue, k);
+}
+addEventListener('keydown', onPrologueKey);
+// on a phone a tap writes the next letter (there is no keyboard to copy with)
+addEventListener('pointerdown', () => { if (s.prologue && (touch || s.prologue.step === 'whisper')) prologueKey(s.prologue, null); });
+function endPrologue() {
+  s.save.prologue = true;
+  s.save.name = s.prologue.name;
+  writeSave(s.save);
+  s.prologue = null;
+  s.title = { text: s.room.name, t: 240 };
+  whisper(TEXT.wake, 480);
+  s.hintT = 900;
 }
 
 // ---- events from the player ------------------------------------------------------------------
@@ -123,7 +153,7 @@ function emit(name, who) {
   const p = s.player, c = centre(p), feet = p.y + p.h;
   if (name === 'jump') { dust(c.x, feet, p.facing); p.squash = -0.22; }
   else if (name === 'land') { dust(c.x, feet, 1); dust(c.x, feet, -1); p.squash = 0.25; }
-  else if (name === 'dash') burst(c.x - p.facing, c.y, 6, { chars: '-=~', color: '#7fd0e0', speed: 3, grav: 0, life: 14 });
+  else if (name === 'dash') burst(c.x - p.facing, c.y, 8, { chars: '-=~', color: '#6fe0a0', speed: 3, grav: 0, life: 18, naskah: true });
   else if (name === 'pogo') { fx.hitstop = 2; burst(c.x, feet + 1, 6, { chars: '*+', color: COLORS.spike, speed: 6 }); }
   else if (name === 'spike') {
     if (hurt(p, c.x)) { fx.hitstop = 8; shake(0.6); burst(c.x, c.y, 10, { chars: 'x+*', color: COLORS.playerHurt }); }
@@ -141,8 +171,26 @@ function emit(name, who) {
 
 // ---- combat ----------------------------------------------------------------------------------
 
+// FRG: the sword breaks loose type
+function smashType(box) {
+  const p = s.player, lv = s.level;
+  let hit = false;
+  for (let y = Math.floor(box.y); y < box.y + box.h; y++) for (let x = Math.floor(box.x); x < box.x + box.w; x++) {
+    if (!lv.smash(x, y)) continue;
+    hit = true;
+    (s.save.broken[s.room.id] ||= []).push(y * lv.w + x);
+    burst(x + 0.5, y + 0.5, 10, { color: '#9ff5c2', speed: 7, up: 3, life: 40, naskah: true });
+  }
+  if (!hit) return;
+  writeSave(s.save);
+  renderer.setLevel(lv);
+  fx.hitstop = 4; shake(0.5);
+  if (p.atkDir === 'down') pogo(p);
+}
+
 function combat() {
   const p = s.player, box = attackBox(p);
+  if (box) smashType(box);
   const body = { x: p.x + 0.1, y: p.y + 0.2, w: p.w - 0.2, h: p.h - 0.2 };
   const hurtBy = (x) => {
     if (!hurt(p, x)) return;
@@ -156,7 +204,7 @@ function combat() {
     fx.hitstop = 9; shake(0.45); fx.flash = 4; fx.flashColor = '#cfe9ff';
     const c = centre(p);
     burst(c.x + Math.sign(fromX - c.x) * 0.8, c.y, 16, { chars: '*+', color: '#ffffff', speed: 9, grav: 0, life: 18 });
-    say('TANGKIS!  serangan berikutnya 2x', 70);
+    say(TEXT.parry, 70);
   };
   for (const e of s.enemies) {
     if (e.dead) continue;
@@ -177,8 +225,8 @@ function combat() {
       const killed = hitEnemy(e, dir, dmg), c = centre(e);
       fx.hitstop = killed ? (e.type === 'boss' ? 30 : 6) : 3;
       shake(killed ? 0.6 : 0.25);
-      const col = { crawler: '#e07a3c', flyer: '#b48cf0', spitter: '#7fd08a', boss: '#ffb36b' }[e.type];
-      burst(c.x, c.y, killed ? (e.type === 'boss' ? 60 : 18) : 7, { color: col, up: 4, speed: e.type === 'boss' && killed ? 14 : 8 });
+      const col = { crawler: '#e07a3c', flyer: '#b48cf0', spitter: '#7fd08a', boss: '#ff5a5a' }[e.type];
+      burst(c.x, c.y, killed ? (e.type === 'boss' ? 60 : 18) : 7, { color: col, up: 4, speed: e.type === 'boss' && killed ? 14 : 8, naskah: true });
       if (p.atkDir === 'down') pogo(p);
       else if (p.atkDir === 'side') recoil(p);
       if (killed && e.type === 'boss') bossDefeated();
@@ -236,7 +284,7 @@ function bossDefeated() {
   s.save.bossDead = true;
   s.level.locked = false;
   writeSave(s.save);
-  say('Penjaga Gema tumbang', 240);
+  say(TEXT.bossDown, 240);
   s.ending = 420;
 }
 
@@ -251,13 +299,26 @@ function things(inp) {
       s.prompt = { x: t.x, y: t.y - 2.6, text: s.touch ? 'geser stik ke atas: istirahat' : 'tekan atas: istirahat' };
       if (inp.upPressed && p.grounded) rest(t);
     }
+    // margin notes whisper while you stand near them
+    if (t.kind === 'note' && Math.abs(t.x - (p.x + p.w / 2)) < 2.5 && Math.abs(t.y - (p.y + p.h)) < 2.5) {
+      t.read = true;
+      if (!s.whisper || s.whisper.text !== t.text || s.whisper.t < 60) whisper(t.text, 200);
+    }
+    // one letter of the doctrine melts once you walk past it
+    if (t.kind === 'mural' && t.melt == null && p.x + p.w / 2 > t.x + 2) t.melt = 0;
+    if (t.kind === 'mural' && t.melt != null && t.melt < 1) {
+      t.melt = Math.min(1, t.melt + 1 / 220);
+      if (t.melt === 1) { s.save.melted = true; writeSave(s.save); }
+    }
     if (t.kind === 'shrine' && !t.taken && Math.abs(t.x - (p.x + p.w / 2)) < 1 && Math.abs(t.y - 0.5 - (p.y + p.h / 2)) < 1.5) {
       t.taken = true;
       s.save.dash = true;
       writeSave(s.save);
       fx.flash = 20; fx.flashColor = '#9ff5e2'; fx.hitstop = 20; shake(0.6);
       burst(t.x, t.y - 0.5, 40, { color: '#9ff5e2', speed: 10, grav: 0, life: 50 });
-      say('kamu mendapat DASH: tekan Shift. Coba di jurang yang lebar.', 300);
+      burst(t.x, t.y - 0.5, 30, { color: '#9ff5c2', speed: 8, grav: 0, life: 70, naskah: true });
+      whisper(TEXT.curWhisper, 480);
+      say(TEXT.curHint(s.touch), 300);
     }
   }
   s.things = s.things.filter((t) => !t.taken);
@@ -272,7 +333,7 @@ function bossFight() {
     s.level.locked = true;
     wakeBoss(b);
     shake(0.8);
-    s.title = { text: 'Penjaga Gema', t: 200, boss: true };
+    s.title = { text: TEXT.boss, t: 200, boss: true };
   }
 }
 
@@ -304,6 +365,12 @@ function updateCamera(inp) {
 // ---- main tick ------------------------------------------------------------------------------
 
 function tick() {
+  if (s.prologue) {
+    updatePrologue(s.prologue, TICK);
+    consumePresses();
+    if (s.prologue.done) endPrologue();
+    return;
+  }
   const inp = readInput();
   if (inp.debugPressed) s.debug = !s.debug;
   if (inp.restartPressed && s.debug) newGame();
@@ -311,7 +378,7 @@ function tick() {
   if (s.map) { consumePresses(); return; }
   if (!s.save.dash && inp.dashPressed) {
     inp.dashPressed = false;
-    if (s.dashNagT <= 0) { say('dash belum didapat. Cari di Kuil Gema: turun lewat Sumur Dalam, lalu ke kiri.', 200); s.dashNagT = 240; }
+    if (s.dashNagT <= 0) { whisper(TEXT.curMissing, 240); s.dashNagT = 240; }
   }
   if (s.dashNagT > 0) s.dashNagT--;
   const p = s.player;
@@ -333,6 +400,7 @@ function tick() {
   updateCamera(inp);
   updateFx(TICK);
   if (s.msg) s.msg.t--;
+  if (s.whisper) s.whisper.t--;
   if (s.title) s.title.t--;
   if (s.hintT > 0) s.hintT--;
   if (s.ending > 0) s.ending--;
@@ -342,6 +410,7 @@ function tick() {
 
 s.save = loadSave();
 respawnAtBench();
+if (!s.save.prologue) startPrologue();
 renderer.resize(s.level);
 addEventListener('resize', () => renderer.resize(s.level));
 
@@ -352,7 +421,10 @@ function frame(now) {
   frames++; fpsT += dt;
   if (fpsT > 0.5) { s.fps = frames / fpsT; frames = 0; fpsT = 0; }
   while (acc >= TICK) { tick(); acc -= TICK; }
-  renderer.draw(s, acc / TICK);
+  const tc = document.getElementById('touch');
+  if (tc) tc.style.display = s.prologue ? 'none' : '';
+  if (s.prologue) renderer.drawPrologue(s.prologue);
+  else renderer.draw(s, acc / TICK);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

@@ -1,5 +1,5 @@
 // On-screen controls for phones: a stick on the left (move, aim up/down, rest at benches),
-// buttons on the right (jump, attack, dash) and a map button. Multi-touch via pointer events.
+// buttons on the right (jump, attack, the CUR syllable) and a map button. Multi-touch via pointer events.
 import { setHeld, tap } from './input.js';
 
 const CSS = `
@@ -33,7 +33,7 @@ export function initTouch() {
   const root = document.createElement('div');
   root.id = 'touch';
   root.innerHTML = `<div id=stick><div id=knob><i></i></div></div>
-    <div class=btn id=b-jump>LOMPAT</div><div class=btn id=b-atk>SERANG</div><div class=btn id=b-dash>DASH</div><div class=btn id=b-parry>TANGKIS</div>
+    <div class=btn id=b-jump>LOMPAT</div><div class=btn id=b-atk>SERANG</div><div class=btn id=b-dash>CUR</div><div class=btn id=b-parry>TANGKIS</div>
     <div class="btn small" id=b-map>PETA</div><div class="btn small" id=b-full>[ ]</div>`;
   document.body.append(root);
   const rot = document.createElement('div');

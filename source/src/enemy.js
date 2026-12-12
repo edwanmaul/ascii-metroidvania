@@ -95,7 +95,7 @@ const UPDATE = {
     else if (Math.hypot(px - ex, py - ey) < 13) { e.wind = 36; e.cd = 110; }
   },
 
-  // Penjaga Gema: charges, leaps and slams (shockwaves), or spits a fan of seeds
+  // Rubrikator: charges, leaps and slams (shockwaves), or spits a fan of seeds
   boss(e, lv, w) {
     const p = w.player, [px] = centre(p), [ex, ey] = centre(e);
     e.vy = Math.min(e.vy + G_RISE * 1.3 * TICK, 26);

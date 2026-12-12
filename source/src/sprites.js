@@ -116,7 +116,7 @@ const SPIT = [
 const BENCH_PAL = { W: '#c08f5a', w: '#7a5534', T: '#9ff5e2' };
 const BENCH = ['.......T........', '......TTT.......', '.......w........', '.WWWWWWWWWWWWWW.', '.wwwwwwwwwwwwww.', '.WWWWWWWWWWWWWW.', '..w..........w..', '..w..........w..', '.ww..........ww.'];
 
-// The boss is drawn from shapes: a domed, plated shell with a horned head, glowing eyes and legs.
+// The Rubrikator is drawn from shapes: a domed, plated body of red ink with a quill-horn, eyes and legs.
 function paintBoss(frame, tint) {
   const W = 42, H = 28, cv = document.createElement('canvas');
   cv.width = W; cv.height = H;
@@ -134,12 +134,12 @@ function paintBoss(frame, tint) {
     const edge = dx * dx + dy * dy > 0.86;
     const plate = (Math.floor(Math.atan2(dy, dx) * 4) & 1) === 0;
     const spot = (x * 7 + y * 13) % 23 === 0;
-    px(x, y, edge ? '#5e2c16' : spot ? '#ffc07a' : plate ? '#d4703a' : '#a8532a');
+    px(x, y, edge ? '#4a0f16' : spot ? '#ffd0a0' : plate ? '#d23a3a' : '#8e1f2a');
   }
   // head with horn and eyes (facing left)
   for (let y = 10; y < 22; y++) for (let x = 2; x < 12; x++) {
     const dx = (x - 8) / 6, dy = (y - 16) / 6;
-    if (dx * dx + dy * dy <= 1) px(x, y, dx * dx + dy * dy > 0.7 ? '#4a2414' : '#7d3a1e');
+    if (dx * dx + dy * dy <= 1) px(x, y, dx * dx + dy * dy > 0.7 ? '#3a0c12' : '#6e1622');
   }
   for (let k = 0; k < 7; k++) { px(4 - (k >> 1), 10 - k, '#f1e2c0'); px(5 - (k >> 1), 10 - k, '#c9b48e'); }
   for (const [x, y] of [[4, 15], [5, 15], [4, 16], [7, 14], [8, 14]]) px(x, y, '#ffe27a');

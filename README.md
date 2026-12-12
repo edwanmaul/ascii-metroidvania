@@ -1,7 +1,22 @@
-# ASCII Metroidvania (prototipe)
+# Inquisitor of the Syntax (prototipe)
 
-Game 2D side-scrolling bernuansa metroidvania yang seluruhnya digambar dengan karakter ASCII.
+Game 2D side-scrolling di browser. Dunia fisik digambar sebagai pixel art (**Iluminasi**, lukisan di
+atas halaman); monster, dinding huruf lepas, retakan tinta, proyektil dan Suku Kata digambar sebagai
+ASCII (**Naskah**, teks mentah yang benar-benar membentuk dunia).
 Satu file `index.html`, tanpa engine, tanpa file gambar atau suara.
+
+## Cerita (babak 1)
+- **Prolog, Salinan Pertama:** pemain menyalin baris `MAKA KITAB INI TAMAT` huruf demi huruf. Huruf
+  terakhir keluar salah (`TAMAK`), tanpa komentar, lalu vonis yang ditandatangani dengan nama pemain.
+- **Rangka Huruf Timah** di punggung: satu balok timah per Suku Kata, terlihat di sprite dan di HUD.
+- **FRG** (dari awal): serangan mematahkan dinding huruf lepas `X`. **CUR** (di Skriptorium Runtuh):
+  lesatan pendek.
+- **Catatan pinggir:** halaman kecil di tanah yang berbisik saat didekati.
+- **Mural doktrin** "YANG TERTULIS TAK DAPAT DIHAPUS": satu hurufnya meleleh jadi tinta saat dilewati.
+- **Kitab** di layar peta: setiap Suku Kata mencoret satu baris.
+- Monster membawa potongan kata `TAMAK` di tubuhnya. Boss: **Rubrikator**.
+- Semua teks untuk pemain ada di `source/src/story.js`. Aturan: tidak menyebut game lain dan tidak
+  memakai istilah genre untuk nama kemampuan.
 
 ## Main
 Buka `index.html` di browser yang mendukung WebGL2 (Chrome, Edge, Firefox, Safari versi baru).
@@ -14,9 +29,9 @@ Buka `index.html` di browser yang mendukung WebGL2 (Chrome, Edge, Firefox, Safar
 | Arah serangan ke atas / bawah | tahan ↑ / ↓ (atau I / K) sambil menekan S |
 | Tangkis (parry): tepat sebelum kena serangan atau proyektil | E (atau Q) |
 | Hujam ke bawah (plunge): di udara | ↓ + W |
-| Dash (setelah didapat di Kuil Gema) | Shift (atau C) |
+| CUR (setelah didapat di Skriptorium Runtuh) | Shift (atau C) |
 | Istirahat di bangku (pulihkan nyawa + simpan) | ↑ saat berdiri di bangku |
-| Peta | Tab atau M |
+| Peta dan Kitab | Tab atau M |
 | Turun dari platform `=` | ↓ + W |
 | Lihat ke atas/bawah | tahan ↑ / ↓ sambil diam |
 | Debug (kecepatan, tinggi lompatan) | ` atau F3 |
@@ -29,9 +44,10 @@ gelombang kembali ke penembaknya, dan serangan berikutnya memberi 2x damage. Huj
 melukai yang ditabraknya (2 damage, lalu memantul) dan membuat gelombang kejut saat mendarat.
 
 ## Isi irisan
-Enam ruangan: Gua Masuk, Lorong Lumut, Sumur Dalam, Kuil Gema (dash + bangku), Jurang Gema
-(jurang lebar yang hanya bisa diseberangi dengan dash, ada bangku) dan Sarang Penjaga (boss).
-Musuh: kumbang perayap, ngengat yang mengejar, tanaman penembak, dan boss Penjaga Gema
+Enam ruangan: Sel Vonis (dinding huruf lepas, ruang rahasia di bawah lantai), Penjara Margin,
+Sumur Tinta, Skriptorium Runtuh (CUR + bangku), Jurang Halaman (jurang lebar yang hanya bisa
+diseberangi dengan CUR, ada bangku) dan Mimbar Rubrikator (boss).
+Musuh: kata merayap, kata terbang yang mengejar, goresan penembak, dan boss Rubrikator
 (menyeruduk, melompat lalu menghantam tanah dengan gelombang, dan menyemburkan biji).
 Progres tersimpan di browser (localStorage) setiap kali istirahat di bangku.
 
@@ -45,8 +61,9 @@ npm test           # uji rasa lompatan: tinggi, coyote time, jump buffer, one-wa
 ```
 
 - `source/src/config.js` semua angka tuning (tile dan detik).
-- `source/src/rooms.js` semua ruangan sebagai teks, ditempatkan di satu grid dunia: `#` batu, `=` platform satu arah, `^` duri, `L` gerbang boss, `P` awal, `S` bangku, `D` kuil dash, `c` kumbang, `f` ngengat, `s` penembak, `B` boss.
-- `source/src/render.js` renderer ASCII padat: dunia digambar sebagai piksel berwarna (10 sel per tile, layar 240 x 135 karakter), lalu shader WebGL2 memberi cahaya dan mengubah tiap sel menjadi huruf sesuai terangnya.
+- `source/src/rooms.js` semua ruangan sebagai teks, ditempatkan di satu grid dunia: `#` batu, `=` platform satu arah, `^` duri, `L` gerbang boss, `X` huruf lepas (dipatahkan FRG), `%` retakan Naskah (hiasan), `P` awal, `S` bangku, `D` Suku Kata CUR, `n` catatan pinggir (teks dari `notes`), `M` mural doktrin, `c` kumbang, `f` ngengat, `s` penembak, `B` boss.
+- `source/src/render.js` renderer: dunia digambar sebagai piksel berwarna (10 sel per tile, layar 240 x 135), plus kanvas mask untuk bagian Naskah. Shader WebGL2 memberi cahaya; sel biasa tampil sebagai piksel, sel yang di-mask berubah jadi huruf sesuai terangnya.
+- `source/src/story.js` semua teks cerita; `source/src/prologue.js` prolog Salinan Pertama.
 - `source/src/sprites.js` pixel art karakter dan musuh, ditulis sebagai teks.
 - `BRIEF.md` desain dan pertanyaan prototipe.
 

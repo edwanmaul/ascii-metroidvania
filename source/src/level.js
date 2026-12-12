@@ -1,6 +1,8 @@
-export const EMPTY = 0, SOLID = 1, ONEWAY = 2, SPIKE = 3, GATE = 4;
-const CODES = { '#': SOLID, '=': ONEWAY, '^': SPIKE, L: GATE };
-const THINGS = { c: 'crawler', f: 'flyer', s: 'spitter', B: 'boss', S: 'bench', D: 'shrine' };
+// BRITTLE: a wall of loose type that the FRG syllable breaks. INK: bare Naskah showing through a
+// crack in the painted page (decoration only, you can walk through it).
+export const EMPTY = 0, SOLID = 1, ONEWAY = 2, SPIKE = 3, GATE = 4, BRITTLE = 5, INK = 6;
+const CODES = { '#': SOLID, '=': ONEWAY, '^': SPIKE, L: GATE, X: BRITTLE, '%': INK };
+const THINGS = { c: 'crawler', f: 'flyer', s: 'spitter', B: 'boss', S: 'bench', D: 'shrine', n: 'note', M: 'mural' };
 
 // One room: a text map, one character per tile. Outside the map repeats the nearest edge tile,
 // so an opening in the wall leads out of the room and a wall stays a wall.
@@ -29,8 +31,14 @@ export class Level {
     x = x < 0 ? 0 : x >= this.w ? this.w - 1 : x;
     y = y < 0 ? 0 : y >= this.h ? this.h - 1 : y;
     const t = this.t[y * this.w + x];
-    return t === GATE ? (this.locked ? SOLID : EMPTY) : t;
+    if (t === GATE) return this.locked ? SOLID : EMPTY;
+    if (t === BRITTLE) return SOLID;
+    if (t === INK) return EMPTY;
+    return t;
   }
+  brittle(x, y) { return this.raw(x, y) === BRITTLE; }
+  ink(x, y) { return this.raw(x, y) === INK; }
+  smash(x, y) { if (this.brittle(x, y)) { this.t[y * this.w + x] = EMPTY; return true; } return false; }
   raw(x, y) { return x < 0 || y < 0 || x >= this.w || y >= this.h ? SOLID : this.t[y * this.w + x]; }
   solid(x, y) { return this.get(x, y) === SOLID; }
 }
