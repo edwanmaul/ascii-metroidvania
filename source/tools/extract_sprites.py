@@ -4,7 +4,7 @@ import sys
 from PIL import Image
 import numpy as np, json
 from collections import deque
-src = Image.open('sys.argv[1] if len(sys.argv) > 1 else 'Sang_Inquisitor.jpg'').convert('RGB')
+src = Image.open(sys.argv[1] if len(sys.argv) > 1 else 'Sang_Inquisitor.jpg').convert('RGB')
 A = np.asarray(src).astype(int)
 S = 1.36
 boxes = {'idle': [((60,150),(560,612)),((560,150),(1040,612)),((1040,150),(1520,612)),((1520,150),(1975,612))],
