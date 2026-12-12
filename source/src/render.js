@@ -11,7 +11,8 @@
 import { VIEW_W, VIEW_H, RES, COLORS as C, P } from './config.js';
 import { SOLID, ONEWAY, SPIKE, GATE, BRITTLE, INK } from './level.js';
 import { drawPrologue } from './prologue.js';
-import { KITAB, DOCTRINE, TEXT, syllables } from './story.js';
+import { ART } from './assets.js';
+import { KITAB, DOCTRINE, MELT_LETTER, TEXT, UI, syllables } from './story.js';
 import { fx } from './fx.js';
 import { buildSprites, buildProps, EYE } from './sprites.js';
 
@@ -62,6 +63,12 @@ void main(){
   vec3 col = sc.rgb * light;
   float lum = dot(col, vec3(0.3, 0.59, 0.11));
   vec3 tc = col * 2.4 / (1.0 + col * 1.3); // soft tone map keeps hues instead of clipping to white
+  if (sc.a < 0.5) {
+    // empty air in the codex build: let the painted cathedral behind show through, darker away from light
+    float lit = clamp((light.r + light.g + light.b) / 3.0 - uAmbient, 0.0, 1.5);
+    o = vec4(0.0, 0.0, 0.0, clamp(0.6 - lit * 0.45, 0.08, 0.6));
+    return;
+  }
   float naskah = texture(uMask, (cell + 0.5) / uGrid).r;
   if (naskah < 0.5) {
     // Iluminasi: plain pixels, lit more gently than glyphs (a pixel fills its whole cell)
@@ -79,11 +86,11 @@ void main(){
 export class Renderer {
   constructor(canvas) {
     this.cv = canvas;
-    this.gl = canvas.getContext('webgl2', { antialias: false });
-    if (!this.gl) throw new Error('Browser ini belum mendukung WebGL2.');
+    this.gl = canvas.getContext('webgl2', { antialias: false, alpha: !!ART, premultipliedAlpha: true });
+    if (!this.gl) throw new Error(UI.noGL);
     this.scene = document.createElement('canvas');
     this.scene.width = COLS; this.scene.height = ROWS;
-    this.sc = this.scene.getContext('2d', { alpha: false });
+    this.sc = this.scene.getContext('2d', { alpha: !!ART });
     this.sc.imageSmoothingEnabled = false;
     this.mask = document.createElement('canvas');
     this.mask.width = COLS; this.mask.height = ROWS;
@@ -96,6 +103,11 @@ export class Renderer {
     this.props = buildProps();
     this.spores = Array.from({ length: 70 }, (_, i) => ({ x: hash(i, 1) * COLS, y: hash(i, 2) * ROWS, s: 0.3 + hash(i, 3) * 0.7, ph: hash(i, 4) * 6.28 }));
     this.initGL();
+    if (ART) {
+      const img = (src) => { const i = new Image(); i.src = src; return i; };
+      this.art = { title: img(ART.title), wraith: img(ART.wraith), meta: ART.wraithMeta };
+      canvas.style.background = `#05070c url(${ART.cathedral}) 0 50% / auto 112% repeat-x`;
+    }
   }
 
   initGL() {
@@ -152,6 +164,7 @@ export class Renderer {
     this.px = px; this.cell = px * RES; // HUD works in tile-sized units
     // fill the window (keeping 16:9) even when the whole-pixel size leaves a gap
     const cssW = Math.min(innerWidth, (innerHeight * COLS) / ROWS), cssH = (cssW * ROWS) / COLS;
+    this.cssW = cssW;
     for (const cv of [this.cv, this.hudCv]) {
       cv.width = COLS * px; cv.height = ROWS * px;
       cv.style.width = cssW + 'px'; cv.style.height = cssH + 'px';
@@ -170,8 +183,10 @@ export class Renderer {
     this.bulbs = [];
     this.terrain = this.bakeTerrain(lv);
     this.terrainMask = this.bakeTerrainMask(lv);
-    this.far = this.bakeLayer(lv, 0.3, 11, [52, 66, 92], 0.45);
-    this.mid = this.bakeLayer(lv, 0.6, 47, [70, 84, 110], 0.35);
+    if (!ART) {
+      this.far = this.bakeLayer(lv, 0.3, 11, [52, 66, 92], 0.45);
+      this.mid = this.bakeLayer(lv, 0.6, 47, [70, 84, 110], 0.35);
+    }
   }
 
   bakeTerrain(lv) {
@@ -181,7 +196,7 @@ export class Renderer {
     const set = (x, y, col, a = 255) => { if (x < 0 || y < 0 || x >= W || y >= H) return; const i = (y * W + x) * 4; d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = a; };
     const depth = new Uint8Array(lv.w * lv.h);
     for (let y = 0; y < lv.h; y++) for (let x = 0; x < lv.w; x++) depth[y * lv.w + x] = lv.solid(x, y) ? tileDepth(lv, x, y) : 0;
-    const stone = rgb(C.stone), grass = rgb(C.grass), grass2 = rgb(C.grass2), soil = rgb(C.soil), wood = rgb(C.oneway), spike = rgb(C.spike), root = rgb(C.root), bulb = rgb(C.bulb);
+    const stone = rgb(ART ? '#4d4447' : C.stone), grass = rgb(ART ? '#8a7a66' : C.grass), grass2 = rgb(ART ? '#b8963e' : C.grass2), soil = rgb(ART ? '#3a3234' : C.soil), wood = rgb(C.oneway), spike = rgb(C.spike), root = rgb(C.root), bulb = rgb(C.bulb);
     const mul = (col, k) => col.map((v) => Math.max(0, Math.min(255, v * k)));
 
     for (let py = 0; py < H; py++) {
@@ -196,7 +211,8 @@ export class Renderer {
           k *= [1, 1, 0.72, 0.52, 0.38, 0.28][dep];
           let col = mul(stone, k);
           const airAbove = !lv.solid(tx, ty - 1), airBelow = !lv.solid(tx, ty + 1);
-          if (airAbove && ly < 3) col = mul(hash(px, py) < 0.5 ? grass : grass2, 0.85 + hash(px, 7) * 0.3);
+          if (ART && airAbove && ly < 3) col = mul(ly === 2 ? grass2 : grass, 0.85 + hash(px >> 2, 7) * 0.25);
+          else if (airAbove && ly < 3) col = mul(hash(px, py) < 0.5 ? grass : grass2, 0.85 + hash(px, 7) * 0.3);
           else if (airAbove && ly < 5) col = mul(soil, 0.9 + hash(px, py) * 0.2);
           if (airBelow && ly === RES - 1) col = mul(col, 0.6);
           set(px, py, col);
@@ -218,7 +234,7 @@ export class Renderer {
     // grass blades above floors, roots and bulbs under ceilings
     for (let tx = 0; tx < lv.w; tx++) {
       for (let ty = 0; ty < lv.h; ty++) {
-        if (lv.get(tx, ty) !== 0 || lv.ink(tx, ty)) continue;
+        if (ART || lv.get(tx, ty) !== 0 || lv.ink(tx, ty)) continue;
         if (lv.solid(tx, ty + 1)) {
           for (let lx = 0; lx < RES; lx++) {
             const px = tx * RES + lx, h = (hash(px, ty) * 7) | 0;
@@ -296,21 +312,26 @@ export class Renderer {
     const time = s.time || 0;
     const lights = [];
 
-    // background
-    c.fillStyle = C.bg; c.fillRect(0, 0, COLS, ROWS);
+    // background (in the codex build the painted cathedral sits behind the canvas instead)
+    if (ART) {
+      c.clearRect(0, 0, COLS, ROWS);
+      const tile = (this.cssW || innerWidth) / VIEW_W;
+      this.cv.style.backgroundPositionX = `${-Math.round(((s.room ? s.room.x : 0) + camX) * tile * 0.3)}px`;
+    } else { c.fillStyle = C.bg; c.fillRect(0, 0, COLS, ROWS); }
     const m = this.mk;
     m.fillStyle = '#000'; m.fillRect(0, 0, COLS, ROWS);
     m.drawImage(this.terrainMask, -Math.round(camX * RES), -Math.round(camY * RES));
     m.fillStyle = '#fff';
-    for (const L of [this.far, this.mid]) c.drawImage(L.cv, -Math.round(camX * L.par * RES), -Math.round(camY * L.par * RES));
+    if (!ART) for (const L of [this.far, this.mid]) c.drawImage(L.cv, -Math.round(camX * L.par * RES), -Math.round(camY * L.par * RES));
     c.drawImage(this.terrain, -Math.round(camX * RES), -Math.round(camY * RES));
 
     // spores
-    c.fillStyle = C.spore;
+    c.fillStyle = ART ? '#b8402a' : C.spore;
     for (const q of this.spores) {
       const x = ((((q.x - camX * RES * q.s + Math.sin(time * 0.6 + q.ph) * 6) % COLS) + COLS) % COLS) | 0;
       const y = ((((q.y - camY * RES * q.s - time * q.s * 8) % ROWS) + ROWS) % ROWS) | 0;
-      if (Math.sin(time * 2 + q.ph) > -0.3) c.fillRect(x, y, q.s > 0.7 ? 2 : 1, q.s > 0.7 ? 2 : 1);
+      if (ART) { if (Math.sin(time * 2 + q.ph) > 0.4) c.fillRect(x, y, 1, 1); }
+      else if (Math.sin(time * 2 + q.ph) > -0.3) c.fillRect(x, y, q.s > 0.7 ? 2 : 1, q.s > 0.7 ? 2 : 1);
     }
 
     // benches and the dash shrine
@@ -409,13 +430,14 @@ export class Renderer {
     // player
     const p = s.player, px = lerp(p.ox, p.x, alpha), py = lerp(p.oy, p.y, alpha);
     const pose = this.pose(p), side = p.facing < 0 ? 'l' : 'r';
-    for (const t of p.trail || []) {
+    for (const t of ART ? [] : p.trail || []) {
       if (t.life < 5) continue;
       const g = sp.ghost[t.pose || 'dash'][t.facing < 0 ? 'l' : 'r'];
       const w = g.width * SPR_P, h = g.height * SPR_P;
       c.globalAlpha = t.life / 14; c.drawImage(g, X(t.x + p.w / 2) - w / 2, Y(t.y + p.h) - h, w, h); c.globalAlpha = 1;
     }
-    if (!(p.inv > 0 && (p.inv >> 2) & 1)) {
+    this.pdraw = { x: px + p.w / 2, y: py + p.h };
+    if (!ART && !(p.inv > 0 && (p.inv >> 2) & 1)) {
       const img = (p.knockT ? sp.red : sp.player)[pose][side];
       const sq = p.squash || 0, w = Math.round(img.width * SPR_P * (1 + sq * 0.5)), h = Math.round(img.height * SPR_P * (1 - sq));
       c.drawImage(img, X(px + p.w / 2) - (w >> 1), Y(py + p.h) - h, w, h);
@@ -477,6 +499,51 @@ export class Renderer {
     }
     this.flush(lights, time);
     this.hud(s);
+  }
+
+  // Edwan's Ink-Wraith, drawn crisp on the HUD layer at screen resolution (too detailed for the
+  // 240 x 135 pixel scene). Idle frames loop; the four slash frames play across a strike.
+  drawWraith(s, c) {
+    const p = s.player, A = this.art, F = A.meta.frames;
+    if (!A.wraith.complete || !this.pdraw) return;
+    const idle = F.filter((f) => f.name === 'idle'), slash = F.filter((f) => f.name === 'attack');
+    const k = (2.6 * this.cell) / A.meta.bodyH;
+    const frame = (st) => {
+      if (st.atkT > 0) return slash[Math.min(3, Math.floor(((P.attackTicks - st.atkT) / P.attackTicks) * 4))];
+      if (st.plunge) return slash[2];
+      return idle[Math.floor((s.time || 0) * 6) % 4];
+    };
+    const put = (f, x, y, facing, alpha) => {
+      const hx = (x - this.camX) * this.cell, hy = (y - this.camY) * this.cell;
+      c.save();
+      c.globalAlpha = alpha;
+      c.translate(Math.round(hx), Math.round(hy));
+      c.scale(facing, 1);
+      c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+      c.drawImage(A.wraith, f.x, f.y, f.w, f.h, -f.ax * k, -f.ay * k, f.w * k, f.h * k);
+      c.restore();
+    };
+    for (const t of p.trail || []) if (t.life >= 5) put(idle[1], t.x + p.w / 2, t.y + p.h, t.facing, (t.life / 14) * 0.35);
+    if (p.inv > 0 && (p.inv >> 2) & 1) return;
+    const sq = p.squash || 0;
+    c.save();
+    if (p.knockT) c.filter = 'sepia(1) saturate(4) hue-rotate(-40deg)';
+    put(frame(p), this.pdraw.x, this.pdraw.y + sq * 0.1, p.facing < 0 ? -1 : 1, 1);
+    c.restore();
+  }
+
+  // the title screen (codex build): Edwan's painting, with PRESS ANY KEY breathing
+  drawTitle(time) {
+    this.sc.clearRect(0, 0, COLS, ROWS);
+    this.mk.fillStyle = '#000'; this.mk.fillRect(0, 0, COLS, ROWS);
+    this.flush([], time);
+    const c = this.ctx, W = this.hudCv.width, H = this.hudCv.height;
+    c.clearRect(0, 0, W, H);
+    c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
+    if (this.art.title.complete) c.drawImage(this.art.title, 0, 0, W, H);
+    c.globalAlpha = 0.35 + 0.35 * Math.sin(time * 3);
+    c.fillStyle = '#000'; c.fillRect(W * 0.44, H * 0.965, W * 0.12, H * 0.03);
+    c.globalAlpha = 1;
   }
 
   // the lead type frame on the inquisitor's back: a wooden rack with one block per syllable
@@ -541,6 +608,7 @@ export class Renderer {
   hud(s) {
     const c = this.ctx, n = this.cell * 0.6, p = s.player, W = this.hudCv.width, H = this.hudCv.height;
     c.clearRect(0, 0, this.hudCv.width, this.hudCv.height);
+    if (this.art) this.drawWraith(s, c);
     c.textAlign = 'center'; c.textBaseline = 'middle';
     this.font(c, n * 0.55);
     c.fillStyle = C.hudDim;
@@ -617,8 +685,7 @@ export class Renderer {
     }
     if (s.hintT > 0) {
       const a = Math.min(1, s.hintT / 60);
-      const text = s.touch ? 'stik kiri: gerak dan arah serangan  ·  di udara: stik bawah + LOMPAT = hujam  ·  TANGKIS tepat sebelum kena'
-        : 'A D gerak  ·  W lompat  ·  S serang (+ panah atas/bawah)  ·  E tangkis  ·  di udara bawah+W hujam  ·  Shift CUR  ·  Tab peta & Kitab';
+      const text = s.touch ? UI.hintTouch : UI.hintKeys;
       this.font(c, n * 0.42);
       const w = c.measureText(text).width + n * 1.4;
       c.globalAlpha = a * 0.75; c.fillStyle = '#0b0f18';
@@ -637,8 +704,8 @@ export class Renderer {
         `fps ${s.fps.toFixed(0)}   grid ${COLS}x${ROWS}, ${this.px}px per char`,
         `pos ${p.x.toFixed(2)}, ${p.y.toFixed(2)}   vel ${p.vx.toFixed(1)}, ${p.vy.toFixed(1)}`,
         `ground ${p.grounded ? 1 : 0}  air ${Math.min(p.airT, 99)}t  buffer ${p.buffer}  dashCd ${p.dashCd}  parry ${p.parryT}/${p.parryCd}  riposte ${p.riposte}  plunge ${p.plunge}`,
-        `lompatan terakhir: tinggi ${j.height.toFixed(2)} tile, ke puncak ${j.apexTime.toFixed(2)} s`,
-        `saat debug: R = mulai baru (hapus progres)`,
+        `${UI.debugLast}: ${j.height.toFixed(2)} tile, ${j.apexTime.toFixed(2)} s`,
+        UI.debugReset,
       ].forEach((t, i) => c.fillText(t, 0.7 * n, (2.7 + i * 0.58) * n));
     }
     if (s.map) this.drawMap(s, W, H, n);
@@ -656,7 +723,7 @@ export class Renderer {
         // second line letter by letter, so the H of DIHAPUS can melt away
         const line = DOCTRINE[1], w = c.measureText(line).width;
         let x = cx - w / 2;
-        const hi = line.indexOf('H');
+        const hi = line.indexOf(MELT_LETTER);
         for (let i = 0; i < line.length; i++) {
           const cw = c.measureText(line[i]).width;
           if (i === hi && t.melt != null) {
@@ -704,15 +771,15 @@ export class Renderer {
     const p = s.player;
     c.fillStyle = '#ffb877';
     c.beginPath(); c.arc(ox + (s.room.x + p.x + p.w / 2) * k, oy + (s.room.y + p.y + p.h / 2) * k, n * 0.18, 0, 7); c.fill();
-    this.font(c, n * 0.7); c.fillStyle = C.hud; c.fillText('P E T A', W / 2, n * 1.2);
+    this.font(c, n * 0.7); c.fillStyle = C.hud; c.fillText(UI.map, W / 2, n * 1.2);
     this.font(c, n * 0.4); c.fillStyle = C.hudSub;
-    c.fillText(`S = bangku   ·   ${s.touch ? 'PETA' : 'Tab'} untuk menutup`, W / 2, H - n);
+    c.fillText(UI.mapFoot(s.touch), W / 2, H - n);
     // the Book: each syllable you carry has crossed out one of its lines
     const syl = syllables(s.save);
     c.textAlign = 'left';
     const bx = W * 0.04, by = H * 0.62;
     c.font = `${Math.round(n * 0.36)}px ${FONT}`; c.fillStyle = '#a8843a';
-    c.fillText('KITAB' + (s.save.name ? '  ·  salinan ' + s.save.name : ''), bx, by);
+    c.fillText(UI.book + (s.save.name ? '  ·  ' + UI.copyOf + ' ' + s.save.name : ''), bx, by);
     c.font = `italic ${Math.round(n * 0.42)}px Georgia, "Times New Roman", serif`;
     KITAB.forEach((k, i) => {
       const y = by + (0.75 + i * 0.6) * n, gone = syl.includes(k.syl);

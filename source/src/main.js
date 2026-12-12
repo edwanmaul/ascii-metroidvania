@@ -10,11 +10,11 @@ import { initTouch } from './touch.js';
 import { Renderer } from './render.js';
 import { loadSave, writeSave, clearSave } from './save.js';
 import { createPrologue, prologueKey, updatePrologue } from './prologue.js';
-import { TEXT, FRAGMENTS } from './story.js';
+import { TEXT, FRAGMENTS, UI, CODEX } from './story.js';
 
 let renderer;
 try { renderer = new Renderer(document.querySelector('canvas')); }
-catch (e) { document.body.innerHTML = `<p id=err>Game tidak bisa dimulai: ${e.message}</p>`; throw e; }
+catch (e) { document.body.innerHTML = `<p id=err>${UI.noStart}: ${e.message}</p>`; throw e; }
 
 const touch = isTouch();
 if (touch) initTouch();
@@ -23,7 +23,7 @@ const ROOM = Object.fromEntries(ROOMS.map((r) => [r.id, r]));
 const s = {
   room: null, level: null, player: null, enemies: [], things: [], shots: [], cam: {},
   save: null, debug: false, map: false, msg: null, title: null, hintT: 900, fps: 60, time: 0,
-  rooms: ROOMS, boss: null, prompt: null, ending: 0, touch, dashNagT: 0, whisper: null, prologue: null,
+  rooms: ROOMS, boss: null, prompt: null, ending: 0, touch, dashNagT: 0, whisper: null, prologue: null, titleScreen: CODEX, titleT: 0,
 };
 const centre = (b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
 const say = (text, t = 150) => { s.msg = { text, t }; };
@@ -129,14 +129,25 @@ function newGame() {
 
 function startPrologue() { s.prologue = createPrologue(touch); }
 function onPrologueKey(e) {
+  if (s.titleScreen) return;
   if (!s.prologue || e.repeat || (e.target && e.target.tagName === 'INPUT')) return;
   const k = e.key && e.key.length === 1 ? e.key.toUpperCase() : null;
   if (s.prologue.step === 'whisper') prologueKey(s.prologue, null);
   else if (k && k >= 'A' && k <= 'Z') prologueKey(s.prologue, k);
 }
+// the title screen (codex build) waits for any key or tap
+const leaveTitle = (e) => {
+  if (!s.titleScreen || s.titleT < 0.5) return;
+  if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+  s.titleScreen = false;
+  if (s.prologue) s.prologue.t = 0;
+  consumePresses();
+};
+addEventListener('keydown', leaveTitle);
+addEventListener('pointerdown', leaveTitle);
 addEventListener('keydown', onPrologueKey);
 // on a phone a tap writes the next letter (there is no keyboard to copy with)
-addEventListener('pointerdown', () => { if (s.prologue && (touch || s.prologue.step === 'whisper')) prologueKey(s.prologue, null); });
+addEventListener('pointerdown', () => { if (!s.titleScreen && s.prologue && (touch || s.prologue.step === 'whisper')) prologueKey(s.prologue, null); });
 function endPrologue() {
   s.save.prologue = true;
   s.save.name = s.prologue.name;
@@ -296,7 +307,7 @@ function things(inp) {
   for (const t of s.things) {
     const near = Math.abs(t.x - (p.x + p.w / 2)) < 1.4 && Math.abs(t.y - (p.y + p.h)) < 1;
     if (t.kind === 'bench' && near) {
-      s.prompt = { x: t.x, y: t.y - 2.6, text: s.touch ? 'geser stik ke atas: istirahat' : 'tekan atas: istirahat' };
+      s.prompt = { x: t.x, y: t.y - 2.6, text: s.touch ? UI.restTouch : UI.restKeys };
       if (inp.upPressed && p.grounded) rest(t);
     }
     // margin notes whisper while you stand near them
@@ -365,6 +376,7 @@ function updateCamera(inp) {
 // ---- main tick ------------------------------------------------------------------------------
 
 function tick() {
+  if (s.titleScreen) { s.titleT += TICK; consumePresses(); return; }
   if (s.prologue) {
     updatePrologue(s.prologue, TICK);
     consumePresses();
@@ -422,8 +434,9 @@ function frame(now) {
   if (fpsT > 0.5) { s.fps = frames / fpsT; frames = 0; fpsT = 0; }
   while (acc >= TICK) { tick(); acc -= TICK; }
   const tc = document.getElementById('touch');
-  if (tc) tc.style.display = s.prologue ? 'none' : '';
-  if (s.prologue) renderer.drawPrologue(s.prologue);
+  if (tc) tc.style.display = s.prologue || s.titleScreen ? 'none' : '';
+  if (s.titleScreen) renderer.drawTitle(s.titleT);
+  else if (s.prologue) renderer.drawPrologue(s.prologue);
   else renderer.draw(s, acc / TICK);
   requestAnimationFrame(frame);
 }

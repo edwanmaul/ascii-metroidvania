@@ -1,7 +1,7 @@
 // Prologue, "Salinan Pertama": the player copies one line of the Book letter by letter. On the
 // last letter the pen writes the wrong one. No comment; straight to the verdict, which the player
 // signs with their name. The typo is the player's own action, the seed of the mid-game reveal.
-import { COPY_LINE, TYPO, TEXT } from './story.js';
+import { COPY_LINE, TYPO, TEXT, UI } from './story.js';
 
 export function createPrologue(touch) {
   return { step: 'whisper', t: 0, time: 0, typed: '', name: '', done: false, touch, shake: 0, input: null };
@@ -63,14 +63,14 @@ export function drawPrologue(pro, c, W, H, n, MONO) {
     c.fillText(TEXT.firstWhisper, W / 2, H * 0.47);
     c.globalAlpha = fade(2.2, 1) * (0.5 + 0.3 * Math.sin(pro.time * 3));
     c.font = `${Math.round(n * 0.42)}px ${MONO}`; c.fillStyle = '#8a8270';
-    c.fillText(pro.touch ? 'ketuk layar' : 'tekan tombol apa saja', W / 2, H * 0.62);
+    c.fillText(pro.touch ? UI.tapScreen : UI.anyKey, W / 2, H * 0.62);
     c.globalAlpha = 1;
     return;
   }
   if (pro.step === 'copy' || pro.step === 'typo') {
     const dx = pro.shake > 0 ? Math.sin(pro.time * 90) * n * 0.08 : 0;
     c.font = `${Math.round(n * 0.4)}px ${MONO}`; c.fillStyle = '#7d7564';
-    c.fillText('KITAB SANG PENYALIN  ·  HALAMAN TERAKHIR', W / 2, H * 0.2);
+    c.fillText(UI.bookHeader, W / 2, H * 0.2);
     // the source line, illuminated: gold capitals, a red initial
     const step = n * 1.15, x0 = W / 2 - ((COPY_LINE.length - 1) * step) / 2;
     c.font = `bold ${Math.round(n * 1.1)}px ${SERIF}`;
@@ -90,7 +90,7 @@ export function drawPrologue(pro, c, W, H, n, MONO) {
     }
     if (pro.step === 'copy') {
       c.font = `${Math.round(n * 0.42)}px ${MONO}`; c.fillStyle = '#8a8270';
-      c.fillText(pro.touch ? 'ketuk layar untuk menyalin huruf berikutnya' : 'salin baris ini, huruf demi huruf (ketik hurufnya)', W / 2, H * 0.78);
+      c.fillText(pro.touch ? UI.copyTouch : UI.copyKeys, W / 2, H * 0.78);
     }
     return;
   }
@@ -99,7 +99,7 @@ export function drawPrologue(pro, c, W, H, n, MONO) {
     c.globalAlpha = out;
     c.font = `bold ${Math.round(n * 0.95)}px ${SERIF}`; c.fillStyle = '#d2453a';
     c.shadowColor = '#7a1a14'; c.shadowBlur = n * 0.5;
-    c.fillText('V O N I S', W / 2, H * 0.2);
+    c.fillText(UI.verdict, W / 2, H * 0.2);
     c.shadowBlur = 0;
     c.font = `bold ${Math.round(n * 0.6)}px ${SERIF}`; c.fillStyle = '#e9e1cc';
     TEXT.verdict.forEach((line, i) => {
@@ -108,7 +108,7 @@ export function drawPrologue(pro, c, W, H, n, MONO) {
     });
     c.globalAlpha = out * (pro.step === 'out' ? 1 : fade(3.0, 0.6));
     c.font = `italic ${Math.round(n * 0.5)}px ${SERIF}`; c.fillStyle = '#a89c80';
-    c.fillText(TEXT.sign + (pro.step === 'out' ? '' : '  (Enter)'), W / 2, H * 0.57);
+    c.fillText(TEXT.sign + (pro.step === 'out' ? '' : UI.enter), W / 2, H * 0.57);
     if (pro.step === 'out') {
       c.font = `italic ${Math.round(n * 0.85)}px ${SERIF}`; c.fillStyle = '#f1ead8';
       c.fillText(pro.name, W / 2, H * 0.64);

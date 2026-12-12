@@ -1,6 +1,7 @@
 // On-screen controls for phones: a stick on the left (move, aim up/down, rest at benches),
 // buttons on the right (jump, attack, the CUR syllable) and a map button. Multi-touch via pointer events.
 import { setHeld, tap } from './input.js';
+import { UI } from './story.js';
 
 const CSS = `
 #touch { position: fixed; inset: 0; pointer-events: none; z-index: 5; user-select: none; -webkit-user-select: none; }
@@ -33,12 +34,12 @@ export function initTouch() {
   const root = document.createElement('div');
   root.id = 'touch';
   root.innerHTML = `<div id=stick><div id=knob><i></i></div></div>
-    <div class=btn id=b-jump>LOMPAT</div><div class=btn id=b-atk>SERANG</div><div class=btn id=b-dash>CUR</div><div class=btn id=b-parry>TANGKIS</div>
-    <div class="btn small" id=b-map>PETA</div><div class="btn small" id=b-full>[ ]</div>`;
+    <div class=btn id=b-jump>${UI.jump}</div><div class=btn id=b-atk>${UI.attack}</div><div class=btn id=b-dash>CUR</div><div class=btn id=b-parry>${UI.parryBtn}</div>
+    <div class="btn small" id=b-map>${UI.mapBtn}</div><div class="btn small" id=b-full>[ ]</div>`;
   document.body.append(root);
   const rot = document.createElement('div');
   rot.id = 'rotate';
-  rot.textContent = 'Putar HP ke posisi mendatar (landscape) untuk bermain';
+  rot.textContent = UI.rotate;
   document.body.append(rot);
 
   // stick: where the finger first lands is the centre; dragging past a dead zone moves

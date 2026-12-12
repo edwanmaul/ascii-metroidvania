@@ -5,6 +5,13 @@ atas halaman); monster, dinding huruf lepas, retakan tinta, proyektil dan Suku K
 ASCII (**Naskah**, teks mentah yang benar-benar membentuk dunia).
 Satu file `index.html`, tanpa engine, tanpa file gambar atau suara.
 
+## Dua versi
+- `index.html`: versi asli (tampilan pixel art buatan kode, bahasa Indonesia).
+- `codex-sanguine.html`: **Codex Sanguine**, memakai art buatan Edwan (layar judul, latar katedral,
+  sprite Ink-Wraith idle 4 frame + serangan 4 frame) dan seluruh teks berbahasa Inggris. Gambar ada di
+  `source/assets/`; potongan sprite dibuat ulang dengan `source/tools/extract_sprites.py`.
+  Keduanya dibangun dari kode yang sama (`npm run build`), dibedakan oleh flag `__CODEX__`.
+
 ## Cerita (babak 1)
 - **Prolog, Salinan Pertama:** pemain menyalin baris `MAKA KITAB INI TAMAT` huruf demi huruf. Huruf
   terakhir keluar salah (`TAMAK`), tanpa komentar, lalu vonis yang ditandatangani dengan nama pemain.
