@@ -32,7 +32,11 @@ RESULT:     (diisi setelah kamu playtest)
 - Dash: Shift (setelah didapat)
 - Peta: Tab, Menu: Esc
 
-## Gaya ASCII
+## Arah visual (diperbarui)
+Edwan memilih pixel art + ASCII: dunia fisik = pixel art (Iluminasi), korupsi dan sihir = ASCII
+(Naskah). Detail cerita: dokumen "Inquisitor of the Syntax: pengembangan cerita".
+
+## Gaya ASCII (awal, sekarang dipakai untuk Naskah)
 - Grid karakter monospace digambar ke Canvas 2D (cara kerja mirip runtime `ascii-magic-art`, MIT).
 - Ukuran grid tetap, misal 96 x 54 sel, diskalakan ke layar.
 - Palet kepadatan: ` .:-=+*#%@` untuk shading latar; tile solid `#`, platform tipis `=`, duri `^`.

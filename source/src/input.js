@@ -11,6 +11,7 @@ const KEYS = {
 const held = {}, pressed = {};
 
 addEventListener('keydown', (e) => {
+  if (e.target && e.target.tagName === 'INPUT') return; // typing a name in the prologue
   const a = KEYS[e.code];
   if (!a) return;
   e.preventDefault();
