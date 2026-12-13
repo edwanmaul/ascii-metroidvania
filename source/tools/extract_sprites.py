@@ -81,5 +81,7 @@ for f, im in scaled:
     meta.append(dict(name=f['name'], x=x, y=0, w=im.width, h=im.height, ax=round(f['cx']*k,1), ay=round(f['feet']*k,1)))
     x += im.width + 2
 atlas.save('assets/inkwraith.png', optimize=True)
+# body centre picked by eye where the weapon pulls the automatic guess off (atlas px at bodyH 180)
+for i, v in {0: 82, 1: 50, 2: 50, 4: 118, 5: 68, 6: 75, 7: 56}.items(): meta[i]['ax'] = v
 json.dump(dict(bodyH=180, frames=meta), open('assets/inkwraith.json','w'))
 print(atlas.size)

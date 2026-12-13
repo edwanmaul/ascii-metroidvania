@@ -448,7 +448,7 @@ export class Renderer {
     if (p.parryT > 0) {
       // a bright crescent in front while the parry window is open
       c.fillStyle = (p.parryT >> 1) & 1 ? '#ffffff' : '#cfe9ff';
-      for (let a = -1.1; a <= 1.1; a += 0.06) {
+      for (let a = -1.1; a <= (ART ? -9 : 1.1); a += 0.06) { // the codex build draws a ward at the hand instead
         const r = 11 * K;
         c.fillRect(Math.round(pcx + p.facing * Math.cos(a) * r * 0.6), Math.round(pcy + Math.sin(a) * r), 2, 1);
       }
@@ -469,7 +469,7 @@ export class Renderer {
         const base = p.atkDir === 'up' ? -Math.PI / 2 : p.atkDir === 'down' ? Math.PI / 2 : p.facing > 0 ? 0 : Math.PI;
         const sweep = Math.min(1, (t + 1) / (P.attackTo - P.attackFrom + 1));
         c.fillStyle = t <= P.attackTo ? C.slash : C.slashGlow;
-        for (let a = -1.25; a <= -1.25 + 2.5 * sweep; a += 0.03) {
+        for (let a = -1.25; !ART && a <= -1.25 + 2.5 * sweep; a += 0.03) { // the codex sprite has its own arc
           for (let r = Math.round(8 * K); r <= Math.round(12 * K); r++) {
             if (r === Math.round(12 * K) && hash(a * 100 | 0, r) < 0.5) continue;
             c.fillRect(Math.round(pcx + Math.cos(base + a) * r), Math.round(pcy + Math.sin(base + a) * r * 0.9), 1, 1);
@@ -502,33 +502,95 @@ export class Renderer {
   }
 
   // Edwan's Ink-Wraith, drawn crisp on the HUD layer at screen resolution (too detailed for the
-  // 240 x 135 pixel scene). Idle frames loop; the four slash frames play across a strike.
+  // 240 x 135 pixel scene). The sheet has idle and slash frames only, so the rest of the motion is
+  // procedural and eased every rendered frame: the turn is a quick squeeze instead of a snap, the
+  // body leans into a run and bobs with each stride, stretches on a jump, squashes on landing,
+  // breathes when still, and lunges with a slash. Parry: the slash wind-up pose (free hand out),
+  // thrust forward, with a ward of glyphs at the open hand.
   drawWraith(s, c) {
     const p = s.player, A = this.art, F = A.meta.frames;
     if (!A.wraith.complete || !this.pdraw) return;
     const idle = F.filter((f) => f.name === 'idle'), slash = F.filter((f) => f.name === 'attack');
     const k = (2.6 * this.cell) / A.meta.bodyH;
-    const frame = (st) => {
-      if (st.atkT > 0) return slash[Math.min(3, Math.floor(((P.attackTicks - st.atkT) / P.attackTicks) * 4))];
-      if (st.plunge) return slash[2];
-      return idle[Math.floor((s.time || 0) * 6) % 4];
-    };
-    const put = (f, x, y, facing, alpha) => {
+    const now = performance.now() / 1000;
+    const w = (this.wa ||= { face: p.facing, lean: 0, phase: 0, bob: 0, sx: 1, sy: 1, push: 0, last: now });
+    const dt = Math.min(0.05, now - w.last); w.last = now;
+    const ease = (cur, target, rate) => cur + (target - cur) * Math.min(1, dt * rate);
+
+    const running = p.grounded && Math.abs(p.vx) > 0.5;
+    const parrying = p.parryT > 0 || p.parryLag > 0;
+    // facing: squeeze through the turn
+    w.face = ease(w.face, p.facing, 22);
+    // lean: into the run, with the air drift, back when hit
+    let lean = running ? (p.vx / P.runSpeed) * 0.11 : p.grounded ? 0 : (p.vx / P.runSpeed) * 0.06 + Math.max(-0.05, Math.min(0.08, p.vy * 0.004)) * p.facing;
+    if (p.knockT) lean = -p.facing * 0.22;
+    if (parrying) lean = -p.facing * 0.06;
+    w.lean = ease(w.lean, lean, 12);
+    // stride bob and breathing
+    if (running) w.phase += Math.abs(p.vx) * dt * 0.95;
+    const bob = running ? Math.abs(Math.sin(w.phase * Math.PI)) : 0;
+    w.bob = ease(w.bob, bob, 20);
+    let sx = 1, sy = 1;
+    if (!p.grounded) { sy = p.vy < 0 ? 1.05 : 1.0; sx = p.vy < 0 ? 0.96 : 1.0; }
+    else if (running) { sy = 1 + 0.025 * Math.cos(w.phase * Math.PI * 2); sx = 2 - sy; }
+    else sy = 1 + 0.012 * Math.sin(now * 2.3);
+    const sq = p.squash || 0; // set on jump (negative) and landing (positive) by the game
+    w.sx = ease(w.sx, sx, 16); w.sy = ease(w.sy, sy, 16);
+    // parry thrust and slash lunge
+    let push = 0;
+    if (parrying) {
+      const t = P.parryTicks - p.parryT; // 0..parryTicks while the window is open
+      push = p.parryT > 0 ? 1 - Math.pow(1 - Math.min(1, t / 4), 3) : p.parryLag / P.parryRecover;
+    } else if (p.atkT > 0) push = 0.5 * Math.sin(Math.PI * (1 - p.atkT / P.attackTicks));
+    w.push = ease(w.push, push, 30);
+
+    const pingpong = [1, 2, 3, 2];
+    let f;
+    if (parrying) f = slash[0];
+    else if (p.atkT > 0) f = slash[Math.min(3, Math.floor(((P.attackTicks - p.atkT) / P.attackTicks) * 4))];
+    else if (p.plunge) f = slash[2];
+    else f = idle[pingpong[Math.floor(now * (running ? 8 : 5)) % 4]];
+
+    const put = (fr, x, y, opt) => {
       const hx = (x - this.camX) * this.cell, hy = (y - this.camY) * this.cell;
+      const face = opt.face, fs = Math.sign(face) || 1, fx = fs * Math.max(0.18, Math.abs(face));
       c.save();
-      c.globalAlpha = alpha;
-      c.translate(Math.round(hx), Math.round(hy));
-      c.scale(facing, 1);
+      c.globalAlpha = opt.alpha;
+      c.translate(hx, hy);
+      c.rotate(opt.lean || 0);
+      c.scale(fx * (opt.sx || 1), opt.sy || 1);
       c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
-      c.drawImage(A.wraith, f.x, f.y, f.w, f.h, -f.ax * k, -f.ay * k, f.w * k, f.h * k);
+      c.drawImage(A.wraith, fr.x, fr.y, fr.w, fr.h, -fr.ax * k, -fr.ay * k, fr.w * k, fr.h * k);
       c.restore();
     };
-    for (const t of p.trail || []) if (t.life >= 5) put(idle[1], t.x + p.w / 2, t.y + p.h, t.facing, (t.life / 14) * 0.35);
-    if (p.inv > 0 && (p.inv >> 2) & 1) return;
-    const sq = p.squash || 0;
+    for (const t of p.trail || []) if (t.life >= 5) put(idle[1], t.x + p.w / 2, t.y + p.h, { face: t.facing, alpha: (t.life / 14) * 0.35, lean: t.facing * 0.12 });
+    if (p.inv > 0 && (p.inv >> 2) & 1 && !p.riposte) return;
+    const x = this.pdraw.x + w.push * 0.28 * p.facing, y = this.pdraw.y - w.bob * 0.07;
     c.save();
     if (p.knockT) c.filter = 'sepia(1) saturate(4) hue-rotate(-40deg)';
-    put(frame(p), this.pdraw.x, this.pdraw.y + sq * 0.1, p.facing < 0 ? -1 : 1, 1);
+    put(f, x, y, { face: w.face, alpha: 1, lean: w.lean, sx: w.sx * (1 + sq * 0.5), sy: w.sy * (1 - sq) });
+    c.restore();
+    if (parrying) this.drawWard(c, p, x, y, k, w, now);
+  }
+
+  // the ward at the open hand while parrying: a half ring of glyphs and a red palm glow
+  drawWard(c, p, x, y, k, w, now) {
+    const open = p.parryT > 0 ? 1 : p.parryLag / P.parryRecover;
+    const hx = (x - this.camX) * this.cell + p.facing * (39 + 10) * k, hy = (y - this.camY) * this.cell - 102 * k;
+    const r = (0.35 + 0.25 * w.push) * this.cell;
+    c.save();
+    const g = c.createRadialGradient(hx, hy, 0, hx, hy, r * 1.4);
+    g.addColorStop(0, `rgba(255,90,70,${0.55 * open})`); g.addColorStop(1, 'rgba(255,40,30,0)');
+    c.fillStyle = g; c.fillRect(hx - r * 1.5, hy - r * 1.5, r * 3, r * 3);
+    c.font = `bold ${Math.round(this.cell * 0.3)}px ${FONT}`;
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    const glyphs = '{[@#%&}]';
+    for (let i = 0; i < 9; i++) {
+      const a = -1.2 + (i / 8) * 2.4 + Math.sin(now * 6 + i) * 0.04;
+      c.globalAlpha = open * (0.6 + 0.4 * Math.sin(now * 12 + i * 1.7));
+      c.fillStyle = i % 3 ? '#ff5a48' : '#6fe0a0';
+      c.fillText(glyphs[(i + Math.floor(now * 10)) % glyphs.length], hx + p.facing * Math.cos(a) * r, hy + Math.sin(a) * r);
+    }
     c.restore();
   }
 
