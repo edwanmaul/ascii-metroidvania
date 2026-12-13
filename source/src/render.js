@@ -503,7 +503,8 @@ export class Renderer {
 
   // Edwan's Ink-Wraith, drawn crisp on the HUD layer at screen resolution (too detailed for the
   // 240 x 135 pixel scene). The sheet has idle and slash frames only, so the rest of the motion is
-  // procedural and eased every rendered frame: the turn is a quick squeeze instead of a snap, the
+  // procedural and eased every rendered frame: a turn dissolves the body into ink and re-forms it
+  // facing the other way (a cross-fade under a spray of glyphs, so the mirror is never seen), the
   // body leans into a run and bobs with each stride, stretches on a jump, squashes on landing,
   // breathes when still, and lunges with a slash. Parry: the slash wind-up pose (free hand out),
   // thrust forward, with a ward of glyphs at the open hand.
@@ -513,14 +514,24 @@ export class Renderer {
     const idle = F.filter((f) => f.name === 'idle'), slash = F.filter((f) => f.name === 'attack');
     const k = (2.6 * this.cell) / A.meta.bodyH;
     const now = performance.now() / 1000;
-    const w = (this.wa ||= { face: p.facing, lean: 0, phase: 0, bob: 0, sx: 1, sy: 1, push: 0, last: now });
+    const w = (this.wa ||= { face: p.facing, lean: 0, phase: 0, bob: 0, sx: 1, sy: 1, push: 0, last: now, turn: 0, from: p.facing, inks: [] });
     const dt = Math.min(0.05, now - w.last); w.last = now;
     const ease = (cur, target, rate) => cur + (target - cur) * Math.min(1, dt * rate);
 
     const running = p.grounded && Math.abs(p.vx) > 0.5;
     const parrying = p.parryT > 0 || p.parryLag > 0;
-    // facing: squeeze through the turn
-    w.face = ease(w.face, p.facing, 22);
+    // facing: dissolve and re-form through the turn
+    const TURN = 0.16;
+    if (p.facing !== w.face) {
+      w.from = w.face; w.face = p.facing; w.turn = TURN;
+      const cx = this.pdraw.x, cy = this.pdraw.y - 1.1;
+      for (let i = 0; i < 26; i++) {
+        const a = Math.random() * 6.28, sp = 1.5 + Math.random() * 3.5;
+        w.inks.push({ x: cx + (Math.random() - 0.5) * 0.8, y: cy + (Math.random() - 0.5) * 2.0, vx: Math.cos(a) * sp - w.from * 2, vy: Math.sin(a) * sp - 1,
+          life: 0.35 + Math.random() * 0.3, ch: '#%@&{}[]?;:'[(Math.random() * 11) | 0], col: Math.random() < 0.7 ? '#e0403a' : '#6fe0a0' });
+      }
+    }
+    w.turn = Math.max(0, w.turn - dt);
     // lean: into the run, with the air drift, back when hit
     let lean = running ? (p.vx / P.runSpeed) * 0.11 : p.grounded ? 0 : (p.vx / P.runSpeed) * 0.06 + Math.max(-0.05, Math.min(0.08, p.vy * 0.004)) * p.facing;
     if (p.knockT) lean = -p.facing * 0.22;
@@ -553,7 +564,7 @@ export class Renderer {
 
     const put = (fr, x, y, opt) => {
       const hx = (x - this.camX) * this.cell, hy = (y - this.camY) * this.cell;
-      const face = opt.face, fs = Math.sign(face) || 1, fx = fs * Math.max(0.18, Math.abs(face));
+      const fx = opt.face;
       c.save();
       c.globalAlpha = opt.alpha;
       c.translate(hx, hy);
@@ -568,9 +579,35 @@ export class Renderer {
     const x = this.pdraw.x + w.push * 0.28 * p.facing, y = this.pdraw.y - w.bob * 0.07;
     c.save();
     if (p.knockT) c.filter = 'sepia(1) saturate(4) hue-rotate(-40deg)';
-    put(f, x, y, { face: w.face, alpha: 1, lean: w.lean, sx: w.sx * (1 + sq * 0.5), sy: w.sy * (1 - sq) });
+    const body = { lean: w.lean, sx: w.sx * (1 + sq * 0.5), sy: w.sy * (1 - sq) };
+    if (w.turn > 0) {
+      // cross-fade the two facings while both thin a little into ink
+      const u = 1 - w.turn / TURN, thin = 1 - 0.12 * Math.sin(u * Math.PI);
+      c.filter = 'brightness(0.55) saturate(1.4)';
+      put(f, x, y, { ...body, face: w.from, alpha: (1 - u) * 0.9, sx: body.sx * thin });
+      c.filter = 'none';
+      put(f, x, y, { ...body, face: w.face, alpha: Math.min(1, u * 1.4), sx: body.sx * thin });
+    } else put(f, x, y, { ...body, face: w.face, alpha: 1 });
     c.restore();
+    this.drawInks(c, w, dt);
     if (parrying) this.drawWard(c, p, x, y, k, w, now);
+  }
+
+  // glyphs shed by the body when it turns
+  drawInks(c, w, dt) {
+    if (!w.inks.length) return;
+    c.save();
+    c.font = `bold ${Math.round(this.cell * 0.24)}px ${FONT}`;
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (const q of w.inks) {
+      q.life -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 0.9; q.vy = q.vy * 0.9 + 4 * dt;
+      if (q.life <= 0) continue;
+      c.globalAlpha = Math.min(1, q.life * 3);
+      c.fillStyle = q.col;
+      c.fillText(q.ch, (q.x - this.camX) * this.cell, (q.y - this.camY) * this.cell);
+    }
+    c.restore();
+    w.inks = w.inks.filter((q) => q.life > 0);
   }
 
   // the ward at the open hand while parrying: a half ring of glyphs and a red palm glow
