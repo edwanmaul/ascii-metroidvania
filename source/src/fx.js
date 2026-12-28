@@ -20,10 +20,18 @@ export function dust(x, y, dir) {
 
 export function shake(amount) { fx.shake = Math.max(fx.shake, amount); }
 
-export function updateFx(dt) {
+export function updateFx(dt, level) {
   for (const q of fx.parts) {
     q.ox = q.x; q.oy = q.y;
     q.vy += q.grav * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.life--;
+    // Reuse the droplet instead of spawning another particle on every impact.
+    if (level && q.kind==='drop' && q.vy>0 && Math.floor(q.oy)<Math.floor(q.y)
+        && level.solid(Math.floor(q.x),Math.floor(q.y))) {
+      q.y=Math.floor(q.y);
+      q.kind='pool';
+      q.vx=q.vy=q.grav=0;
+      q.life=q.max=35;
+    }
   }
   fx.parts = fx.parts.filter((q) => q.life > 0);
   fx.shake *= 0.85; if (fx.shake < 0.02) fx.shake = 0;

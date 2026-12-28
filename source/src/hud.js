@@ -80,17 +80,19 @@ function journal(c,s) {
     ['FRG','Apa yang tertulis tak dapat dipatahkan.',s.save.freed || !s.save.copy],
     ['CUR','Setiap langkah harus terukur.',s.save.dash],
     ['GEMA','Tak seorang pun boleh membungkam Penjaga.',s.save.bossDead],
+    ['IV',s.save.doctrine?'Kitab tak pernah salah.':'···',s.save.doctrine],
   ];
   laws.forEach(([word,line,broken],i)=>{
-    const y=118+i*34;
+    const y=100+i*32;
     text(c,broken?word:'···',111,y,18,broken?mint:gold);
     text(c,line,447,y,19,broken?'#c5ac98':ivory);
     if(broken){
       c.fillStyle='#e04963';
       const width=c.measureText(line).width+14;
-      c.fillRect(447-width/2,y,width,2);
+      if(i===3) c.fillRect(447-c.measureText(line).width/2+c.measureText('Kitab ').width,y,35,2);
+      else c.fillRect(447-width/2,y,width,2);
     }
-    text(c,broken?'DILANGGAR':'BERLAKU',815,y,16,broken?mint:gold);
+    text(c,i===3?(broken?'TERUNGKAP':'TERSEGEL'):(broken?'DILANGGAR':'BERLAKU'),815,y,16,broken?mint:gold);
   });
   const count=notes.filter(n=>s.save.notes[n.id]).length;
   text(c,'◆   CATATAN PINGGIR   '+count+' / '+notes.length+'   ◆',480,239,19,gold);

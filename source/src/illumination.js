@@ -1,3 +1,4 @@
+import { paintNave } from './cathedral.js';
 import { RES, VIEW_W, VIEW_H } from './config.js';
 
 // Ink, shadow, distance, light, gilding, walkable edge
@@ -144,6 +145,7 @@ export function illuminate(lv, par, near) {
         }
       }
       disk(x,55,40,shade,true); seal(x,55,39,12); seal(x,55,23,8);
+      paintNave(c,W,H);
     } else if(id==='arena'){
       disk(x,64,44,ink,true); seal(x,64,42,12);
       // Open folio with a torn central binding

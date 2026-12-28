@@ -3,7 +3,7 @@ const KEY = 'ascii-metroidvania-save-v3';
 const LEGACY = 'ascii-metroidvania-save-v1';
 
 export const freshSave = () => ({
-  copy: null, freed: false, bench: null, dash: false, bossDead: false,
+  copy: null, freed: false, doctrine: false, bench: null, dash: false, bossDead: false,
   visited: {}, seen: {}, broken: {}, notes: {},
 });
 

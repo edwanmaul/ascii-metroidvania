@@ -1,3 +1,4 @@
+import { drawDoctrine } from './cathedral.js';
 import { drawMural } from './opening.js';
 import { wall } from './prologue.js';
 import { drawInk } from './ink.js';
@@ -395,6 +396,7 @@ export class Renderer {
     }
     c.globalAlpha = 1;
     if (s.room.id === 'masuk' && s.save.freed) drawMural(c, this.cell, this.camX, this.camY, s.muralAge);
+    if (s.room.id==='kuil') drawDoctrine(c,s,this.cell,this.camX,this.camY);
     if (s.cellLocked) {
       const x = (wall.x + .5 - this.camX) * this.cell;
       const y = (wall.y + wall.h - this.camY) * this.cell;
@@ -443,7 +445,7 @@ export class Renderer {
     drawInk(c, p, this.cell, this.camX, this.camY, alpha, feetX, feetY);
     status(c,s);
     // room name (bigger and red for the boss)
-    if (s.title && s.title.t > 0 && !s.whisper) {
+    if (s.title && s.title.t > 0 && !s.whisper && !s.prompt) {
       const T = s.title, total = T.boss ? 200 : T.t0 || (T.t0 = T.t);
       c.globalAlpha = Math.max(0, Math.min(1, T.t / 50, (total - T.t) / 30));
       this.font(c, n * (T.boss ? 1.3 : 0.9)); c.fillStyle = T.boss ? '#ffb36b' : C.hud;
@@ -456,7 +458,7 @@ export class Renderer {
     }
     // bench prompt
     if (s.prompt) {
-      this.font(c, n * 0.45); c.fillStyle = C.hud;
+      this.font(c, n * (s.prompt.mural ? .8 : .45)); c.fillStyle = C.hud;
       c.fillText(s.prompt.text, (s.prompt.x - this.camX) * this.cell, (s.prompt.y - this.camY) * this.cell);
     }
     if (s.ending > 0 && s.ending < 300) {

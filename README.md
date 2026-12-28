@@ -59,6 +59,14 @@ Musuh: Kutu Naskah, Ngengat Ayat, Penyembur Tinta, dan boss Penjaga Gema
 (menyeruduk, melompat lalu menghantam tanah dengan gelombang, dan menyemburkan biji).
 Progres tersimpan di browser (localStorage) setiap kali istirahat di bangku.
 
+### Fase 2 · The Bleeding Cathedral
+
+Berdiri di bawah mural Hukum IV di kanan bangku Katedral Iluminasi dan tekan ↑ atau geser stik ke atas. Tekan Enter atau ketuk untuk melanjutkan adegan, Esc untuk melewati. Baca ulang mural setelah mendapat CUR untuk mendengar jawaban berbeda. Kitab Larangan mencatat perubahan ini pada save v3.
+
+Saat menangkis, lingkaran huruf hijau menandai waktu tangkis aktif. Segel emas menandai tangkisan berhasil. Tinta yang mengenai batu menyebar lalu menghilang.
+
+Dua ilustrasi asli di `assets/cathedral/` berasal dari versi Codex Sanguine (commit `65fe5c2`). Saat build, Sharp mengambil bagian jendela dan sosok Kitab, lalu menanamkannya sebagai WebP di HTML. Gunakan Node.js 20.3+ atau 22+.
+
 ## Alur pengembangan
 
 - Kerjakan dan uji fitur baru di `develop`.

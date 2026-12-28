@@ -3,13 +3,14 @@ import { makeCover } from './cover.js';
 import { drawPlayer } from './inquisitor.js';
 import { resetInput } from './input.js';
 
+import { createVision } from './cathedral.js';
 import { createOpening } from './opening.js';
 import { text, frame, gold, ivory, mint, ink } from './ornaments.js';
 
 export function initMenu(s, canvas, newGame, controls) {
   const cover=makeCover();
   let selected=0, options=[], origin='title', started=false;
-  let opening;
+  let opening, vision;
   const saved=!!(s.save.copy || s.save.freed || Object.keys(s.save.notes).length || s.save.bench || s.save.dash || s.save.bossDead);
   function open(page) {
     controls?.reset();
@@ -31,11 +32,15 @@ export function initMenu(s, canvas, newGame, controls) {
     if(page==='pause'||page==='title') options.push(['Audio',()=>open('audio')]);
     if(page==='audio') options.push(['Musik',()=>adjust('music')],['Efek',()=>adjust('sfx')],['Kembali',()=>open(origin)]);
     if(page==='pause') options.push(['Menu utama',()=>open('title')]);
+    if(page==='vision'){
+      vision=createVision(s.save,play);
+      options.push(['Lanjut',vision.next],['Lewati',vision.skip]);
+    }
     if(page==='map') options.push(['Buka Kitab',()=>open('book')]);
     if(page==='book') options.push(['Lihat peta',()=>open('map')]);
     if(page==='confirm') options.push(['Batal',()=>open('title')],['Mulai baru',begin]);
     if(page==='help') options.push(['Kembali',()=>open(origin)]);
-    controls?.update(page,options,opening,play,volume);
+    controls?.update(page,options,page==='vision'?vision:opening,play,volume);
   }
   function begin(){
     opening=createOpening(line=>{newGame(line);play();},()=>open('title'));
@@ -56,6 +61,10 @@ export function initMenu(s, canvas, newGame, controls) {
     if(e.repeat)return;
     if(s.menu==='opening')return opening.key(e.key);
     if(e.code==='Escape')return back();
+    if(s.menu==='vision'){
+      if(['Enter','Space'].includes(e.code)) vision.next();
+      return;
+    }
     if(['Tab','KeyM'].includes(e.code)&&(!s.menu||s.map||s.menu==='pause'))
       return s.map?play():open('map');
     if(s.map){
@@ -85,6 +94,7 @@ export function initMenu(s, canvas, newGame, controls) {
       if(x>=610 && x<795)return options[0][1];
       return;
     }
+    if(s.menu==='vision') return y>465 && x<190 ? vision.skip : vision.next;
     if(!s.menu) {
       if (!s.touch && y >= 17 && y <= 57) {
         if (x >= 791 && x <= 878) return () => open('map');
@@ -107,9 +117,10 @@ export function initMenu(s, canvas, newGame, controls) {
     open,
     draw(c,now) {
       const page=s.menu;
-      controls?.update(page,options,opening,play,volume);
+      controls?.update(page,options,page==='vision'?vision:opening,play,volume);
       c.save();
       c.scale(c.canvas.width/960,c.canvas.height/540);
+      if(page==='vision'){vision.draw(c,now);c.restore();return;}
       if(page==='opening'){opening.draw(c,now);c.restore();return;}
       if(page==='title'){
         c.imageSmoothingEnabled=false;

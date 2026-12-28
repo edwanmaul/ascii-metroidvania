@@ -79,11 +79,18 @@ function readerPanel(panel) {
     function add(label, action, parent = panel) {
       const button = document.createElement('button');
       button.textContent = label;
-      button.addEventListener('click', action);
+      // A stick release can synthesize a click on the newly visible skip button.
+      button.addEventListener(page === 'vision' ? 'pointerdown' : 'click', action);
       parent.append(button);
       return button;
     }
     if (page === 'map' || page === 'book') add('Tutup peta', play);
+    if (page === 'vision') {
+      const line = document.createElement('p');
+      line.textContent = opening.line;
+      line.style.lineHeight = '1.6';
+      panel.append(line);
+    }
     if (page === 'opening') {
       if (opening.phase === 'copy') {
         const line = document.createElement('div');
@@ -101,6 +108,10 @@ function readerPanel(panel) {
     }
     if (page === 'confirm') panel.append('Mulai lagi? Simpanan diganti setelah prolog.');
     options.forEach(([label, action], i) => {
+      if (page === 'vision' && opening.last) {
+        if (i === 1) return;
+        label = 'Kembali';
+      }
       if (page === 'audio' && i < 2) label += ' · ' + (i ? volume.sfx : volume.music) + '%';
       add(label, action);
     });

@@ -1,3 +1,5 @@
+import { cathedralReady } from './cathedral.js';
+import { canRead, meltTime, muralX } from './doctrine.js';
 import { prisonMap, wall } from './prologue.js';
 import { setArea, sound } from './audio.js';
 import { deflect, fracture, dashInk } from './ink.js';
@@ -52,6 +54,8 @@ function enterRoom(id, at) {
   const room = ROOM[id];
   s.room = room;
   s.muralAge = 0;
+  s.doctrineAge = s.save.doctrine ? meltTime : 0;
+  s.prompt = null;
   setArea(id);
   s.cellLocked = id === START_ROOM && !!s.save.copy && !s.save.freed;
   rebuildLevel();
@@ -306,6 +310,17 @@ function bossDefeated() {
 function things(inp) {
   const p = s.player;
   s.prompt = null;
+  if (canRead(s.room.id,p)) {
+    s.prompt = { x:muralX, y:9.5, mural:true, text:'↑ Baca mural' };
+    if(inp.upPressed) {
+      if (!s.save.doctrine) {
+        s.save.doctrine = true;
+        persist();
+      }
+      menu.open('vision');
+      return;
+    }
+  }
   const note = s.margins.find(n =>
     Math.abs(n.x - p.x - p.w/2) < 1.7 && Math.abs(n.y - p.y - p.h) < 1.5);
   if (note && note !== s.nearNote) {
@@ -390,8 +405,8 @@ function tick() {
   const p = s.player;
   for (const b of [p, ...s.enemies, ...fx.parts, ...s.shots]) { b.ox = b.x; b.oy = b.y; }
   if (fx.hitstop > 0) { fx.hitstop--; s.cam.ox = s.cam.x; s.cam.oy = s.cam.y; return; }
-  // Up at a bench is reserved for resting.
-  if (inp.stickJump && !s.prompt && !inp.down) inp.jumpPressed = inp.fullJump = true;
+  // Up at a bench or mural is reserved for interaction.
+  if (inp.stickJump && !s.prompt && !inp.down && !canRead(s.room.id,p)) inp.jumpPressed = inp.fullJump = true;
   inp.onLooseFloor = inp.down && s.seals.some(g =>
     g.direction === 'down' && overlap(g, { x:p.x, y:p.y+p.h, w:p.w, h:.1 }));
   updatePlayer(p, inp, s.level, emit);
@@ -406,11 +421,16 @@ function tick() {
   combat();
   if (s.player !== p) return consumePresses();
   things(inp);
+  if (s.menu) return;
+  if (s.room.id==='kuil' && (s.doctrineAge || Math.abs(centre(p).x-muralX)<3.4)) {
+    if (!s.doctrineAge) sound('whisper');
+    s.doctrineAge=Math.min(meltTime,s.doctrineAge+TICK);
+  }
   bossFight();
   checkExit();
   if (s.room.id === START_ROOM && s.save.freed && (s.muralAge || p.x > 11)) s.muralAge += TICK;
   updateCamera(inp);
-  updateFx(TICK);
+  updateFx(TICK,s.level);
   if (s.msg) s.msg.t--;
   if (s.title) s.title.t--;
   if (s.hintT > 0) s.hintT--;
@@ -440,6 +460,11 @@ function frame(now) {
   else renderer.draw(s, acc / TICK);
   requestAnimationFrame(frame);
 }
-Promise.all([ready, monstersReady]).then(() => { last = performance.now(); requestAnimationFrame(frame); });
+Promise.all([ready, monstersReady, cathedralReady]).then(() => {
+  // A saved cathedral bench loads before the embedded images finish decoding.
+  if (s.room.id === 'kuil') renderer.setLevel(s.level);
+  last = performance.now();
+  requestAnimationFrame(frame);
+});
 window.game = s; // handy in the browser console
 s.enterRoom = enterRoom;

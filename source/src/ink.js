@@ -48,7 +48,7 @@ export function dashInk(p) {
     mark('drop', x, y + v, 11, mint, .15, -p.facing * 6, v, 2);
     if (side !== (p.dashT % 2 ? 1 : -1)) continue;
     mark('glyph', x, y + v, 17, side > 0 ? mint : paper, .34,
-      -p.facing * 2, v * 2, 0, letters[(p.dashT + side + 1) % letters.length]);
+      -p.facing * 2, v * 2, 0, 'CUR'[p.dashT % 3]);
   }
 }
 
@@ -112,6 +112,28 @@ function slash(c, p, unit) {
   c.restore();
 }
 
+// The mint alphabet exists only during the active parry window.
+// A successful deflection sends a second, golden alphabet out from the hit.
+function ward(c,x,y,cell,progress,facing,success) {
+  const r=cell*(success ? .88+progress*1.55 : .83+.25*Math.sin(progress*Math.PI));
+  const color=success?gold:mint;
+  c.save();
+  const glow=c.createRadialGradient(x,y,0,x,y,r);
+  glow.addColorStop(0,success?'#ffbf65ba':'#ed243888');
+  glow.addColorStop(1,'#42092000');
+  c.fillStyle=glow;
+  c.fillRect(x-r,y-r,2*r,2*r);
+  circle(c,x,y,r,cell*.1,black);
+  circle(c,x,y,r,cell*.04,color);
+  circle(c,x,y,r*.68,cell*.035,success?paper:'#ff6467');
+  const runes='{[FRG]}@#%&+';
+  for(let i=0;i<runes.length;i++){
+    const a=i*Math.PI/6+progress*facing*(success?-1.35:.75);
+    glyph(c,runes[i],x+r*Math.cos(a),y+r*Math.sin(a),cell*.38,i%3?color:paper);
+  }
+  c.restore();
+}
+
 export function drawInk(c, p, cell, camX, camY, alpha, feetX, feetY) {
   c.save();
   c.textAlign = 'center';
@@ -121,7 +143,7 @@ export function drawInk(c, p, cell, camX, camY, alpha, feetX, feetY) {
     const length = Math.min(3.6, (P.dashTicks - p.dashT) * .4);
     for (let j = -2; j <= 2; j++) for (let i = 0; i < 52; i++) {
       const t = i / 52, u = t * length;
-      const y = cy + cell * (.23 * j + Math.sin(u * 3 + j) * t * .16);
+      const y = cy + cell * (.23 * j + Math.sin(u * 3 + j + p.dashT*.65) * t * .28);
       const x = feetX - p.facing * (.35 + u) * cell;
       dab(c, x, y, cell * .29 * (1 - t), black);
       if ((i + j) % 9) dab(c, x, y, cell * .07, j === 0 ? paper : mint);
@@ -134,13 +156,7 @@ export function drawInk(c, p, cell, camX, camY, alpha, feetX, feetY) {
     c.restore();
   }
   if (p.parryT) {
-    const x = feetX + p.facing * cell, r = cell * (.92 + .12 * p.parryT / P.parryTicks);
-    circle(c, x, cy, r, cell * .09, black);
-    circle(c, x, cy, r, cell * .05, mint);
-    for (let i = 0; i < 4; i++) {
-      const a = i * Math.PI / 2;
-      glyph(c, '+}*{'[i], x + Math.sin(a) * r, cy - Math.cos(a) * r, .42 * cell, paper);
-    }
+    ward(c,feetX+p.facing*cell,cy,cell,1-p.parryT/P.parryTicks,p.facing,false);
   }
   for (const q of fx.parts) {
     if (!q.kind) continue;
@@ -154,6 +170,14 @@ export function drawInk(c, p, cell, camX, camY, alpha, feetX, feetY) {
         size * (1 - j / 7), black);
       dab(c, x, y, size * .5, q.color);
     }
+    if (q.kind === 'pool') {
+      const w=size*(3+6*t);
+      c.fillStyle=black;
+      c.fillRect(x-w,y-size*.28,w*2,size*.92);
+      c.fillStyle=q.color;
+      c.fillRect(x-w*.7,y-size*.28,w*1.4,Math.max(1,size*.26));
+      for(let i=0;i<3;i++) c.fillRect(x+w*(i-1)*.56,y,Math.max(1,size*.4),size*t*(i===1?5:2));
+    }
     if (q.kind === 'blot') {
       for (let i = 0; i < 19; i++) {
         const r = size * (.4 + t) * (.5 + (i % 5) / 5);
@@ -165,6 +189,7 @@ export function drawInk(c, p, cell, camX, camY, alpha, feetX, feetY) {
     if (q.kind === 'seal' || q.kind === 'ring') {
       circle(c, x, y, size * (.6 + 1.6 * t), cell * .06, q.color);
       if (q.kind === 'seal') {
+        ward(c,x,y,cell,t,1,true);
         for (const [color, padding] of [[black, .14], [gold, .07], [paper, 0]]) {
           for (let j = -24; j <= 24; j++) {
             const w = size * (.46 * (1 - Math.abs(j) / 24) ** 4 + padding);
