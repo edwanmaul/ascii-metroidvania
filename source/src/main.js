@@ -1,3 +1,10 @@
+import { prisonMap, wall } from './prologue.js';
+import { setArea, sound } from './audio.js';
+import { deflect, fracture, dashInk } from './ink.js';
+import { initMenu } from './menu.js';
+import { monstersReady } from './monsters.js';
+import { animatePlayer } from './animation.js';
+import { ready } from './inquisitor.js';
 import { TICK, VIEW_W, VIEW_H, COLORS, P, V_JUMP } from './config.js';
 import { Level } from './level.js';
 import { ROOMS, START_ROOM } from './rooms.js';
@@ -15,7 +22,7 @@ try { renderer = new Renderer(document.querySelector('canvas')); }
 catch (e) { document.body.innerHTML = `<p id=err>Game tidak bisa dimulai: ${e.message}</p>`; throw e; }
 
 const touch = isTouch();
-if (touch) initTouch();
+const controls = touch ? initTouch() : null;
 
 const ROOM = Object.fromEntries(ROOMS.map((r) => [r.id, r]));
 const s = {
@@ -31,7 +38,10 @@ const say = (text, t = 150) => { s.msg = { text, t }; };
 function enterRoom(id, at) {
   const room = ROOM[id];
   s.room = room;
-  s.level = new Level(room.map, room);
+  s.muralAge = 0;
+  setArea(id);
+  s.cellLocked = id === START_ROOM && !!s.save.copy && !s.save.freed;
+  s.level = new Level(s.cellLocked ? prisonMap(room.map) : room.map, room);
   s.level.locked = false;
   s.save.visited[id] = true;
   s.enemies = []; s.things = []; s.shots = []; s.boss = null;
@@ -40,6 +50,10 @@ function enterRoom(id, at) {
     else if (t.type === 'shrine') { if (!s.save.dash) s.things.push({ ...t, kind: 'shrine' }); }
     else if (t.type === 'boss') { if (!s.save.bossDead) s.enemies.push((s.boss = createEnemy(t))); }
     else s.enemies.push(createEnemy(t));
+  }
+  if (id === START_ROOM && s.save.copy) {
+    const crawler = s.enemies.find(e => e.type === 'crawler');
+    if (crawler) crawler.inscription = s.save.copy.slice(-4);
   }
   if (!s.player) s.player = createPlayer(s.level.spawn);
   const p = s.player;
@@ -109,21 +123,28 @@ function respawnAtBench() {
   s.player.hp = P.maxHp;
 }
 
-function newGame() {
+function newGame(line) {
   clearSave();
   s.save = loadSave();
   s.player = null;
+  s.save.copy = line;
   s.ending = 0;
+  s.msg = s.prompt = null;
+  s.hintT = 450;
+  fx.hitstop = fx.flash = fx.shake = 0;
   enterRoom(START_ROOM);
+  if (line) writeSave(s.save);
 }
 
 // ---- events from the player ------------------------------------------------------------------
 
 function emit(name, who) {
   const p = s.player, c = centre(p), feet = p.y + p.h;
-  if (name === 'jump') { dust(c.x, feet, p.facing); p.squash = -0.22; }
-  else if (name === 'land') { dust(c.x, feet, 1); dust(c.x, feet, -1); p.squash = 0.25; }
-  else if (name === 'dash') burst(c.x - p.facing, c.y, 6, { chars: '-=~', color: '#7fd0e0', speed: 3, grav: 0, life: 14 });
+  if (name === 'swing' || name === 'parry' || name === 'dash') sound(name, p.atkDir);
+  if (name === 'plungeStart') sound('swing', 'down');
+  if (name === 'jump') { dust(c.x, feet, p.facing); }
+  else if (name === 'land') { dust(c.x, feet, 1); dust(c.x, feet, -1); }
+  else if (name === 'swing') p.inkRiposte = p.riposte > 0;
   else if (name === 'pogo') { fx.hitstop = 2; burst(c.x, feet + 1, 6, { chars: '*+', color: COLORS.spike, speed: 6 }); }
   else if (name === 'spike') {
     if (hurt(p, c.x)) { fx.hitstop = 8; shake(0.6); burst(c.x, c.y, 10, { chars: 'x+*', color: COLORS.playerHurt }); }
@@ -131,7 +152,6 @@ function emit(name, who) {
     placeAt(p, { x: p.safe.x + p.w / 2, y: p.safe.y + p.h });
     if (p.hp <= 0) die();
   } else if (name === 'spit') { const e = centre(who); burst(e.x, e.y - 0.4, 4, { color: '#c9f27a', speed: 3, life: 14 }); }
-  else if (name === 'parry') burst(c.x + p.facing * 0.8, c.y, 3, { chars: '|', color: '#cfe9ff', speed: 1, grav: 0, life: 8 });
   else if (name === 'plungeStart') burst(c.x, c.y - 0.5, 6, { color: '#cfe9ff', speed: 3, grav: 0, life: 10 });
   else if (name === 'plungeLand') plungeShock();
   else if (name === 'roar') shake(0.5);
@@ -141,8 +161,29 @@ function emit(name, who) {
 
 // ---- combat ----------------------------------------------------------------------------------
 
+function damageEnemy(e, dir, damage) {
+  const killed = hitEnemy(e, dir, damage);
+  fracture(e, dir, killed);
+  if (killed) sound('death', e.type);
+  if (killed && e.type === 'boss') bossDefeated();
+  return killed;
+}
+
 function combat() {
   const p = s.player, box = attackBox(p);
+  if (s.cellLocked && box && overlap(box, wall)) {
+    s.cellLocked = false;
+    s.save.freed = true;
+    writeSave(s.save);
+    s.level = new Level(s.room.map, s.room);
+    renderer.setLevel(s.level);
+    for (let j = 0; j < wall.h; j++) {
+      burst(wall.x + .5, wall.y + j, 6, { chars: '#%&@', color: '#86f2b7', speed: 6, life: 39, grav: 9, kind: 'glyph', size: .44 });
+    }
+    sound('stain');
+    fx.hitstop = 4;
+    shake(.35);
+  }
   const body = { x: p.x + 0.1, y: p.y + 0.2, w: p.w - 0.2, h: p.h - 0.2 };
   const hurtBy = (x) => {
     if (!hurt(p, x)) return;
@@ -153,20 +194,20 @@ function combat() {
   };
   const parryOk = (fromX) => {
     parried(p);
+    sound('deflect');
     fx.hitstop = 9; shake(0.45); fx.flash = 4; fx.flashColor = '#cfe9ff';
     const c = centre(p);
-    burst(c.x + Math.sign(fromX - c.x) * 0.8, c.y, 16, { chars: '*+', color: '#ffffff', speed: 9, grav: 0, life: 18 });
+    const dir = Math.sign(fromX - c.x) || p.facing;
+    deflect(c.x + dir * .85, c.y, dir);
     say('TANGKIS!  serangan berikutnya 2x', 70);
   };
   for (const e of s.enemies) {
     if (e.dead) continue;
     // a plunge hits whatever it lands on, then bounces off
     if (p.plunge === 2 && overlap({ x: p.x - 0.2, y: p.y + 0.5, w: p.w + 0.4, h: p.h }, e)) {
-      const killed = hitEnemy(e, 0, 2), c = centre(e);
+      damageEnemy(e, 0, 2);
       fx.hitstop = 6; shake(0.6);
-      burst(c.x, c.y, 14, { color: '#ffffff', up: 4 });
       plungeBounce(p);
-      if (killed && e.type === 'boss') bossDefeated();
       continue;
     }
     if (box && !p.hitIds.has(e) && overlap(box, e)) {
@@ -174,14 +215,11 @@ function combat() {
       const dir = p.atkDir === 'side' ? p.facing : Math.sign(e.x - p.x) || p.facing;
       const dmg = p.riposte > 0 ? 2 : 1;
       if (dmg === 2) p.riposte = 0;
-      const killed = hitEnemy(e, dir, dmg), c = centre(e);
+      const killed = damageEnemy(e, dir, dmg);
       fx.hitstop = killed ? (e.type === 'boss' ? 30 : 6) : 3;
       shake(killed ? 0.6 : 0.25);
-      const col = { crawler: '#e07a3c', flyer: '#b48cf0', spitter: '#7fd08a', boss: '#ffb36b' }[e.type];
-      burst(c.x, c.y, killed ? (e.type === 'boss' ? 60 : 18) : 7, { color: col, up: 4, speed: e.type === 'boss' && killed ? 14 : 8 });
       if (p.atkDir === 'down') pogo(p);
       else if (p.atkDir === 'side') recoil(p);
-      if (killed && e.type === 'boss') bossDefeated();
     }
     if (!e.dead && overlap(body, e)) {
       if (p.parryT > 0) { parryOk(e.x + e.w / 2); stagger(e, Math.sign(e.x + e.w / 2 - (p.x + p.w / 2)) || p.facing); continue; }
@@ -194,9 +232,8 @@ function combat() {
       for (const e of s.enemies) {
         if (e.dead || !overlap(sh, e)) continue;
         sh.life = 0;
-        const killed = hitEnemy(e, Math.sign(sh.vx) || 1, 2), c = centre(e);
-        burst(c.x, c.y, 10, { color: '#cfe9ff', up: 3 }); fx.hitstop = 4;
-        if (killed && e.type === 'boss') bossDefeated();
+        damageEnemy(e, Math.sign(sh.vx) || 1, 2);
+        fx.hitstop = 4;
         break;
       }
       continue;
@@ -223,9 +260,7 @@ function plungeShock() {
     if (e.dead) continue;
     const ec = centre(e);
     if (Math.abs(ec.x - c.x) < P.plungeRadius && e.y + e.h > feet - 2 && e.y < feet + 0.5) {
-      const killed = hitEnemy(e, Math.sign(ec.x - c.x) || 1, 2);
-      burst(ec.x, ec.y, 10, { color: '#ffffff', up: 4 });
-      if (killed && e.type === 'boss') bossDefeated();
+      damageEnemy(e, Math.sign(ec.x - c.x) || 1, 2);
     }
   }
   for (const sh of s.shots) if (!sh.friendly && Math.abs(sh.x - c.x) < P.plungeRadius && Math.abs(sh.y - feet) < 1.5) sh.life = 0;
@@ -304,22 +339,25 @@ function updateCamera(inp) {
 // ---- main tick ------------------------------------------------------------------------------
 
 function tick() {
+  if (s.menu) return;
   const inp = readInput();
   if (inp.debugPressed) s.debug = !s.debug;
   if (inp.restartPressed && s.debug) newGame();
-  if (inp.mapPressed) s.map = !s.map;
-  if (s.map) { consumePresses(); return; }
+  if (inp.mapPressed || inp.pausePressed) return menu.open(inp.mapPressed ? 'map' : 'pause');
   if (!s.save.dash && inp.dashPressed) {
     inp.dashPressed = false;
-    if (s.dashNagT <= 0) { say('dash belum didapat. Cari di Kuil Gema: turun lewat Sumur Dalam, lalu ke kiri.', 200); s.dashNagT = 240; }
+    if (s.dashNagT <= 0) { say('dash belum didapat. Cari di Katedral Iluminasi: turun lewat Biara Senyap, lalu ke kiri.', 200); s.dashNagT = 240; }
   }
   if (s.dashNagT > 0) s.dashNagT--;
   const p = s.player;
   for (const b of [p, ...s.enemies, ...fx.parts, ...s.shots]) { b.ox = b.x; b.oy = b.y; }
   if (fx.hitstop > 0) { fx.hitstop--; s.cam.ox = s.cam.x; s.cam.oy = s.cam.y; return; }
+  // Up at a bench is reserved for resting.
+  if (inp.stickJump && !s.prompt && !inp.down) inp.jumpPressed = inp.fullJump = true;
   updatePlayer(p, inp, s.level, emit);
   if (s.player !== p) return consumePresses(); // died and respawned
-  p.squash = (p.squash || 0) * 0.78;
+  animatePlayer(p);
+  if (p.dashT) dashInk(p);
   p.trail = (p.trail || []).filter((t) => --t.life > 0);
   if ((p.dashT || p.plunge === 2) && p.anim % 2 === 0) p.trail.push({ x: p.x, y: p.y, facing: p.facing, life: 14, pose: p.plunge ? 'plunge' : 'dash' });
   const world = { player: p, shots: s.shots, emit };
@@ -330,6 +368,7 @@ function tick() {
   things(inp);
   bossFight();
   checkExit();
+  if (s.room.id === START_ROOM && s.save.freed && (s.muralAge || p.x > 11)) s.muralAge += TICK;
   updateCamera(inp);
   updateFx(TICK);
   if (s.msg) s.msg.t--;
@@ -342,8 +381,12 @@ function tick() {
 
 s.save = loadSave();
 respawnAtBench();
+const menu = initMenu(s, renderer.cv, newGame, controls);
 renderer.resize(s.level);
 addEventListener('resize', () => renderer.resize(s.level));
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && !s.menu) menu.open('pause');
+});
 
 let last = performance.now(), acc = 0, frames = 0, fpsT = 0;
 function frame(now) {
@@ -352,9 +395,11 @@ function frame(now) {
   frames++; fpsT += dt;
   if (fpsT > 0.5) { s.fps = frames / fpsT; frames = 0; fpsT = 0; }
   while (acc >= TICK) { tick(); acc -= TICK; }
-  renderer.draw(s, acc / TICK);
+  if (s.map) renderer.drawMap(s);
+  else if (s.menu) menu.draw(renderer.ctx, now);
+  else renderer.draw(s, acc / TICK);
   requestAnimationFrame(frame);
 }
-requestAnimationFrame(frame);
+Promise.all([ready, monstersReady]).then(() => { last = performance.now(); requestAnimationFrame(frame); });
 window.game = s; // handy in the browser console
 s.enterRoom = enterRoom;

@@ -24,9 +24,10 @@ addEventListener('blur', () => { for (const k in held) held[k] = false; });
 export function readInput() {
   return {
     left: !!held.left, right: !!held.right, up: !!held.up, down: !!held.down,
-    jumpHeld: !!held.jump, jumpPressed: !!pressed.jump,
+    jumpHeld: !!held.jump, jumpPressed: !!pressed.jump || !!pressed.touchJump,
+    fullJump: !!pressed.touchJump, stickJump: !!pressed.stickJump,
     attackPressed: !!pressed.attack, dashPressed: !!pressed.dash, parryPressed: !!pressed.parry,
-    upPressed: !!pressed.up, mapPressed: !!pressed.map,
+    upPressed: !!pressed.up, mapPressed: !!pressed.map, pausePressed: !!pressed.pause,
     debugPressed: !!pressed.debug, restartPressed: !!pressed.restart,
   };
 }
@@ -39,4 +40,9 @@ export function setHeld(action, on) {
   held[action] = on;
 }
 export function tap(action) { pressed[action] = true; }
-export const isTouch = () => matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+export const isTouch = () => matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0 || 'ontouchstart' in window;
+
+export function resetInput() {
+  consumePresses();
+  for (const k in held) held[k] = false;
+}

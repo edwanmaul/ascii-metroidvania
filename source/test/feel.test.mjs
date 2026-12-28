@@ -35,11 +35,11 @@ function setup() {
 }
 
 // Hold jump for `hold` ticks, then release; return apex height (tiles) and time to apex (s).
-function jump(hold) {
+function jump(hold, fullJump = false) {
   const { p, step } = setup();
   const y0 = p.y; let minY = y0, apexT = 0;
   for (let t = 0; t < 120; t++) {
-    step({ jumpPressed: t === 0, jumpHeld: t < hold });
+    step({ jumpPressed: t === 0, jumpHeld: t < hold, fullJump: fullJump && t === 0 });
     if (p.y < minY) { minY = p.y; apexT = t + 1; }
     if (t > 2 && p.grounded) break;
   }
@@ -124,4 +124,9 @@ test('parry opens a short window and has a cooldown', () => {
   assert.equal(p.parryT, 0);
   step({ parryPressed: true });
   assert.equal(p.parryT, 0, 'still cooling down');
+});
+
+test('one touch gives a full jump without holding or changing keyboard taps', () => {
+  assert.deepEqual(jump(0, true), jump(999));
+  assert.ok(jump(0).height < jump(0, true).height);
 });

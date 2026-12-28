@@ -11,7 +11,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const dev = process.argv.includes('--dev');
 const res = await build({
   entryPoints: [path.join(here, 'src/main.js')],
-  bundle: true, format: 'iife', target: 'es2020', write: false,
+  bundle: true, loader: { '.png': 'dataurl' }, format: 'iife', target: 'es2020', write: false,
   minify: !dev, legalComments: 'none',
 });
 const js = res.outputFiles[0].text.replace(/<\/script/g, '<\\/script');

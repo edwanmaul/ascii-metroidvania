@@ -1,10 +1,27 @@
-# ASCII Metroidvania (prototipe)
+# Inquisitor of the Syntax
 
-Game 2D side-scrolling bernuansa metroidvania yang seluruhnya digambar dengan karakter ASCII.
-Satu file `index.html`, tanpa engine, tanpa file gambar atau suara.
+[Main di GitHub Pages](https://edwanmaul.github.io/ascii-metroidvania/)
+
+Game 2D side-scrolling bernuansa metroidvania yang memadukan Iluminasi pixel art dan Naskah ASCII.
+Build menghasilkan satu file `index.html` dengan sprite tertanam.
 
 ## Main
+Pilih **Mulai baru** untuk membuka Salinan Pertama. Tekan Enter atau ketuk Lanjut untuk mempercepat adegan. Salin baris dengan keyboard atau ketuk huruf yang menyala. Esc atau Menu membatalkan prolog. Progres sebelumnya baru diganti setelah vonis selesai. Di sel pertama, tebas segel FRG untuk keluar.
+
+Layar judul dan jeda mendukung klik, sentuhan, atau tombol ↑ ↓ dan Enter. Esc membuka jeda atau kembali. Pilih Lanjutkan untuk meneruskan sesi atau memuat progres terakhir. Mulai baru meminta konfirmasi jika ada progres.
 Buka `index.html` di browser yang mendukung WebGL2 (Chrome, Edge, Firefox, Safari versi baru).
+
+Pilih **Audio** di menu utama atau jeda. Atur musik dan efek secara terpisah dengan ← dan → atau ketuk − dan +. Pilih 0% untuk membisukan. Volume tersimpan terpisah dari progres. Musik dan efek disintesis langsung lewat Web Audio setelah interaksi pertama.
+
+### Main di HP
+
+Gunakan browser yang mendukung WebGL2. Jika HP hanya menampilkan pratinjau berkas, buka game lewat alamat web yang menyajikan `index.html`. Putar HP mendatar untuk memperbesar tampilan atau gunakan posisi tegak agar jari tidak menutupi permainan.
+
+- Geser stik kiri untuk berjalan. Geser penuh ke atas untuk melompat tanpa tombol, atau ketuk **Lompat** sekali untuk lompatan penuh. Kembalikan stik ke tengah sebelum melompat lagi. Di dekat bangku, arah atas tetap untuk istirahat. Sambil menahan arah, ketuk **Lompat**, **Serang**, **Tangkis**, atau **Dash** dengan jari kanan. Dash terbuka di Katedral Iluminasi.
+- Tahan stik ke atas atau bawah untuk mengarahkan tebasan. Di dekat bangku, tahan ke atas untuk beristirahat.
+- Ketuk **II** untuk jeda atau **Peta** untuk membuka peta. Tombol layar penuh muncul jika browser mendukungnya.
+
+### Keyboard
 
 | Aksi | Tombol |
 |---|---|
@@ -14,7 +31,7 @@ Buka `index.html` di browser yang mendukung WebGL2 (Chrome, Edge, Firefox, Safar
 | Arah serangan ke atas / bawah | tahan ↑ / ↓ (atau I / K) sambil menekan S |
 | Tangkis (parry): tepat sebelum kena serangan atau proyektil | E (atau Q) |
 | Hujam ke bawah (plunge): di udara | ↓ + W |
-| Dash (setelah didapat di Kuil Gema) | Shift (atau C) |
+| Dash (setelah didapat di Katedral Iluminasi) | Shift (atau C) |
 | Istirahat di bangku (pulihkan nyawa + simpan) | ↑ saat berdiri di bangku |
 | Peta | Tab atau M |
 | Turun dari platform `=` | ↓ + W |
@@ -29,11 +46,17 @@ gelombang kembali ke penembaknya, dan serangan berikutnya memberi 2x damage. Huj
 melukai yang ditabraknya (2 damage, lalu memantul) dan membuat gelombang kejut saat mendarat.
 
 ## Isi irisan
-Enam ruangan: Gua Masuk, Lorong Lumut, Sumur Dalam, Kuil Gema (dash + bangku), Jurang Gema
-(jurang lebar yang hanya bisa diseberangi dengan dash, ada bangku) dan Sarang Penjaga (boss).
-Musuh: kumbang perayap, ngengat yang mengejar, tanaman penembak, dan boss Penjaga Gema
+Enam ruangan: Penjara Margin, Skriptorium Runtuh, Biara Senyap, Katedral Iluminasi (dash + bangku), Halaman Terbalik
+(jurang lebar yang hanya bisa diseberangi dengan dash, ada bangku) dan Meja Sang Penyalin (boss).
+Musuh: Kutu Naskah, Ngengat Ayat, Penyembur Tinta, dan boss Penjaga Gema
 (menyeruduk, melompat lalu menghantam tanah dengan gelombang, dan menyemburkan biji).
 Progres tersimpan di browser (localStorage) setiap kali istirahat di bangku.
+
+## Alur pengembangan
+
+- Kerjakan dan uji fitur baru di `develop`.
+- Gabungkan perubahan yang sudah stabil ke `main` bersama aset, pengujian, dan hasil build `index.html`.
+- Untuk merilis game, perbarui `index.html` di `gh-pages` dengan hasil build dari `main`. GitHub Pages menerbitkan isi cabang ini. Perubahan di `main` tidak otomatis mengubah game online.
 
 ## Kembangkan
 ```bash
@@ -47,7 +70,8 @@ npm test           # uji rasa lompatan: tinggi, coyote time, jump buffer, one-wa
 - `source/src/config.js` semua angka tuning (tile dan detik).
 - `source/src/rooms.js` semua ruangan sebagai teks, ditempatkan di satu grid dunia: `#` batu, `=` platform satu arah, `^` duri, `L` gerbang boss, `P` awal, `S` bangku, `D` kuil dash, `c` kumbang, `f` ngengat, `s` penembak, `B` boss.
 - `source/src/render.js` renderer ASCII padat: dunia digambar sebagai piksel berwarna (10 sel per tile, layar 240 x 135 karakter), lalu shader WebGL2 memberi cahaya dan mengubah tiap sel menjadi huruf sesuai terangnya.
-- `source/src/sprites.js` pixel art karakter dan musuh, ditulis sebagai teks.
+- `source/src/illumination.js` palet, arsitektur dan lapisan paralaks tiap ruangan.
+- `assets/inquisitor/` dan `assets/monsters/` sprite karakter dan musuh.
 - `BRIEF.md` desain dan pertanyaan prototipe.
 
 Terinspirasi dari cara kerja [abyssal-garden](https://github.com/Noniv/abyssal-garden) (satu file HTML prosedural)

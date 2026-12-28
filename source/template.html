@@ -2,22 +2,23 @@
 <html lang=id>
 <head>
 <meta charset=utf-8>
-<title>ASCII Metroidvania</title>
-<meta name="claude:search" content="A small side-scrolling metroidvania drawn entirely in coloured ASCII characters. Explore six connected caves, find the dash ability, rest at benches and fight a beetle boss. Keyboard on desktop, touch stick and buttons on phones. Platformer, action adventure, text-mode game.">
-<meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Inquisitor of the Syntax</title>
+<meta name="description" content="Jelajahi enam halaman Kitab bersama sang Inquisitor dalam petualangan ASCII pixel art.">
+<meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name=mobile-web-app-capable content=yes>
 <meta name=apple-mobile-web-app-capable content=yes>
 <meta name=theme-color content=#05070c>
 <style>
 html, body { margin: 0; height: 100%; background: #05070c; overflow: hidden; touch-action: none; overscroll-behavior: none; }
 body { display: flex; align-items: center; justify-content: center; }
-canvas { display: block; image-rendering: pixelated; }
+#stage { position:relative; width:100%; height:100%; display:grid; place-items:center; overflow:hidden; }
+canvas { grid-area:1 / 1; display: block; image-rendering: pixelated; }
 #err { color: #efe8d6; font: 16px monospace; padding: 2em; }
 noscript { color: #efe8d6; font: 16px monospace; }
 </style>
 </head>
 <body>
-<canvas></canvas>
+<main id="stage"><canvas></canvas></main>
 <noscript>Game ini butuh JavaScript.</noscript>
 <script>/*SCRIPT*/</script>
 </body>

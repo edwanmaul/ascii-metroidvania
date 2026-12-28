@@ -1,13 +1,13 @@
 // Particles, screen shake, hit-stop and a full-screen flash, all in tile units.
 export const fx = { parts: [], shake: 0, hitstop: 0, flash: 0, flashColor: '#fff' };
 
-export function burst(x, y, n, { chars = '*+.', color = '#fff', speed = 8, up = 0, grav = 30, life = 30 } = {}) {
+export function burst(x, y, n, { chars = '*+.', color = '#fff', speed = 8, up = 0, grav = 30, life = 30, kind, size } = {}) {
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2, s = speed * (0.3 + Math.random() * 0.7);
     fx.parts.push({
       x, y, ox: x, oy: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - up, grav,
       life: life * (0.6 + Math.random() * 0.4), max: life,
-      ch: chars[(Math.random() * chars.length) | 0], color,
+      kind, size, ch: chars[(Math.random() * chars.length) | 0], color,
     });
   }
 }

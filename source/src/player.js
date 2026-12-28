@@ -70,7 +70,10 @@ export function plungeBounce(p) {
 // emit(name) reports events (jump, land, dash, swing, pogo, spike) to the game.
 export function updatePlayer(p, inp, lv, emit = () => {}) {
   p.anim++;
-  if (inp.jumpPressed) p.buffer = P.bufferTicks; else if (p.buffer > 0) p.buffer--;
+  if (inp.jumpPressed) {
+    p.buffer = P.bufferTicks;
+    p.bufferFullJump = !!inp.fullJump;
+  } else if (p.buffer > 0) p.buffer--;
   p.airT = p.grounded ? 0 : p.airT + 1; // ticks since we last stood on something
   if (p.dashCd > 0) p.dashCd--;
   if (p.atkCd > 0) p.atkCd--;
@@ -132,16 +135,17 @@ export function updatePlayer(p, inp, lv, emit = () => {}) {
   // jump (buffered press + coyote time)
   if (!p.dashT && !p.knockT && !p.plunge && !p.landLag && p.buffer > 0 && p.airT <= P.coyoteTicks) {
     p.vy = -V_JUMP; p.buffer = 0; p.airT = 99; p.jumping = true; p.grounded = false;
-    Object.assign(p.jump, { on: true, startY: p.y, minY: p.y, t: 0, apexT: 0 });
+    Object.assign(p.jump, { on: true, full: p.bufferFullJump, startY: p.y, minY: p.y, t: 0, apexT: 0 });
     emit('jump');
   }
-  if (p.jumping && !inp.jumpHeld && p.vy < 0) { p.vy *= P.cutMul; p.jumping = false; }
+  const jumpHeld = inp.jumpHeld || (p.jumping && p.jump.full);
+  if (p.jumping && !jumpHeld && p.vy < 0) { p.vy *= P.cutMul; p.jumping = false; }
   if (p.vy >= 0) p.jumping = false;
 
   // gravity: heavier on the way down, lighter at the apex while jump is held
   if (!p.dashT && !p.plunge) {
     let g = p.vy < 0 ? G_RISE : G_RISE * P.fallMul;
-    if (inp.jumpHeld && Math.abs(p.vy) < V_JUMP * P.apexHangFrac) g *= P.apexHangMul;
+    if (jumpHeld && Math.abs(p.vy) < V_JUMP * P.apexHangFrac) g *= P.apexHangMul;
     p.vy = Math.min(p.vy + g * TICK, P.termVel);
   }
 
