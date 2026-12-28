@@ -4,6 +4,7 @@ const LEGACY = 'ascii-metroidvania-save-v1';
 
 export const freshSave = () => ({
   copy: null, freed: false, doctrine: false, bench: null, dash: false, bossDead: false,
+  erratumDefeated: false, sightings: {},
   visited: {}, seen: {}, broken: {}, notes: {},
 });
 
@@ -13,7 +14,7 @@ export function loadSave() {
       const data = JSON.parse(localStorage.getItem(key));
       if (!data || typeof data !== 'object' || Array.isArray(data)) continue;
       const save = { ...freshSave(), ...data };
-      for (const field of ['visited','seen','broken','notes']) {
+      for (const field of ['visited','seen','broken','notes','sightings']) {
         if (!save[field] || typeof save[field] !== 'object') save[field] = {};
       }
       return save;

@@ -3,6 +3,7 @@ import { makeCover } from './cover.js';
 import { drawPlayer } from './inquisitor.js';
 import { resetInput } from './input.js';
 
+import { createErratumScene } from './wraith.js';
 import { createVision } from './cathedral.js';
 import { createOpening } from './opening.js';
 import { text, frame, gold, ivory, mint, ink } from './ornaments.js';
@@ -12,7 +13,7 @@ export function initMenu(s, canvas, newGame, controls) {
   let selected=0, options=[], origin='title', started=false;
   let opening, vision;
   const saved=!!(s.save.copy || s.save.freed || Object.keys(s.save.notes).length || s.save.bench || s.save.dash || s.save.bossDead);
-  function open(page) {
+  function open(page, scene) {
     controls?.reset();
     resetInput();
     s.menu=page;
@@ -33,7 +34,7 @@ export function initMenu(s, canvas, newGame, controls) {
     if(page==='audio') options.push(['Musik',()=>adjust('music')],['Efek',()=>adjust('sfx')],['Kembali',()=>open(origin)]);
     if(page==='pause') options.push(['Menu utama',()=>open('title')]);
     if(page==='vision'){
-      vision=createVision(s.save,play);
+      vision=scene ? createErratumScene(scene==='victory',s.save,play) : createVision(s.save,play);
       options.push(['Lanjut',vision.next],['Lewati',vision.skip]);
     }
     if(page==='map') options.push(['Buka Kitab',()=>open('book')]);

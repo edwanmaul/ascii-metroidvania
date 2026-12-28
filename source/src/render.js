@@ -1,3 +1,4 @@
+import { drawWraith } from './wraith.js';
 import { drawDoctrine } from './cathedral.js';
 import { drawMural } from './opening.js';
 import { wall } from './prologue.js';
@@ -440,6 +441,7 @@ export class Renderer {
       c.fillText('§',x,y+Math.sin(s.time*3)*n*.09);
     }
     drawMonsters(c, s.enemies, this.cell, this.camX, this.camY, alpha);
+    drawWraith(c,s,this.cell,this.camX,this.camY);
     drawPlayer(c, p, feetX, feetY, this.cell, s.save.dash);
     c.textAlign = 'center'; c.textBaseline = 'middle';
     drawInk(c, p, this.cell, this.camX, this.camY, alpha, feetX, feetY);

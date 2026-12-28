@@ -110,7 +110,7 @@ function readerPanel(panel) {
     options.forEach(([label, action], i) => {
       if (page === 'vision' && opening.last) {
         if (i === 1) return;
-        label = 'Kembali';
+        label = opening.finalLabel || 'Kembali';
       }
       if (page === 'audio' && i < 2) label += ' · ' + (i ? volume.sfx : volume.music) + '%';
       add(label, action);

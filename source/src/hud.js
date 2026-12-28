@@ -2,6 +2,7 @@ import { gold, mint, ivory, ink, frame, text } from './ornaments.js';
 import { manuscriptMap, notes } from './manuscript.js';
 import { prisonMap } from './prologue.js';
 import { P } from './config.js';
+import { duelHP, moveNames } from './erratum.js';
 import { KINDS } from './enemy.js';
 
 function panel(c,x,y,w,h) {
@@ -60,6 +61,19 @@ export function status(c,s) {
     panel(c,791,17,87,40);text(c,'M PETA',835,38,15,gold);
     panel(c,888,17,53,40);text(c,'II',915,38,20,ivory);
   }
+  if(s.rival){
+    panel(c,313,18,334,50);
+    text(c,'◆  THE ERRATUM  ◆',480,35,18,'#ff8590',true);
+    if(s.rival.memory.length){
+      const queue=s.rival.memory.map(m=>moveNames[m]).join(' › ');
+      panel(c,313,71,334,25);
+      text(c,'SALINAN  '+queue,480,84,14,gold);
+    }
+    for(let i=0;i<duelHP;i++){
+      c.fillStyle=i<s.rival.hp?'#ef4356':'#502039';
+      c.fillRect(330+i*30,51,27,8);
+    }
+  }
   const boss=s.boss;
   if(boss && boss.state!=='sleep' && !boss.dead){
     const w=s.touch?310:436;
@@ -94,6 +108,7 @@ function journal(c,s) {
     }
     text(c,i===3?(broken?'TERUNGKAP':'TERSEGEL'):(broken?'DILANGGAR':'BERLAKU'),815,y,16,broken?mint:gold);
   });
+  if(s.save.erratumDefeated) text(c,'@  The Erratum · satu baris untukku',480,497,15,'#ff8590');
   const count=notes.filter(n=>s.save.notes[n.id]).length;
   text(c,'◆   CATATAN PINGGIR   '+count+' / '+notes.length+'   ◆',480,239,19,gold);
   notes.forEach((note,i)=>{

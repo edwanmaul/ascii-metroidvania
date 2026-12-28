@@ -3,7 +3,7 @@ import { P } from './config.js';
 import { fx } from './fx.js';
 
 const black = '#100922', mint = '#6affb3', paper = '#ffffd8', gold = '#ffbc4d';
-const accents = { crawler: '#ff8054', flyer: '#ff8ccc', spitter: '#7bffcb', boss: gold };
+const accents = { erratum: '#ff435a', crawler: '#ff8054', flyer: '#ff8ccc', spitter: '#7bffcb', boss: gold };
 const letters = 'FRG#%&@{}';
 
 function mark(kind, x, y, life, color, size, vx = 0, vy = 0, grav = 0, ch = '') {

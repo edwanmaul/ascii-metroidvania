@@ -1,3 +1,5 @@
+import { altar, sightings, challenge, createRival, remember, stepRival, hitRival, stunRival, rivalStrike } from './erratum.js';
+import { wraithReady } from './wraith.js';
 import { cathedralReady } from './cathedral.js';
 import { canRead, meltTime, muralX } from './doctrine.js';
 import { prisonMap, wall } from './prologue.js';
@@ -53,6 +55,7 @@ function rebuildLevel() {
 function enterRoom(id, at) {
   const room = ROOM[id];
   s.room = room;
+  s.rival = s.apparition = null;
   s.muralAge = 0;
   s.doctrineAge = s.save.doctrine ? meltTime : 0;
   s.prompt = null;
@@ -158,6 +161,8 @@ function newGame(line) {
 
 function emit(name, who) {
   const p = s.player, c = centre(p), feet = p.y + p.h;
+  remember(s.rival,name,s.save.dash);
+  if (s.apparition && name==='swing') s.apparition.echo=32;
   if (name === 'swing' || name === 'parry' || name === 'dash') sound(name, p.atkDir);
   if (name === 'plungeStart') sound('swing', 'down');
   if (name === 'jump') { dust(c.x, feet, p.facing); }
@@ -231,6 +236,48 @@ function combat() {
     deflect(c.x + dir * .85, c.y, dir);
     say('TANGKIS!  serangan berikutnya 2x', 70);
   };
+  if (s.rival) {
+    const r=s.rival;
+    const dive=p.plunge===2 && overlap({...body,h:p.h+.3},r);
+    const slash=box && !p.hitIds.has(r) && overlap(box,r);
+    if (dive || slash) {
+      const result=hitRival(r,dive || p.riposte>0 ? 2 : 1);
+      if (result!=='miss') {
+        p.hitIds.add(r);
+        if (dive) plungeBounce(p);
+        else if (p.atkDir==='down') pogo(p);
+        else if (p.atkDir==='side') recoil(p);
+        if (result==='blocked') {
+          sound('deflect');
+          deflect(r.x+r.w/2, r.y+1, r.dir);
+          fx.hitstop=5;
+        } else {
+          if (!dive) p.riposte=0;
+          fracture(r,p.facing,!r.hp);
+          shake(.3);
+          fx.hitstop=4;
+          if (!r.hp) {
+            s.rival=null;
+            s.level.locked=false;
+            s.save.erratumDefeated=true;
+            persist();
+            sound('death','boss');
+            setArea(s.room.id);
+            menu.open('vision','victory');
+            return;
+          }
+        }
+      }
+    }
+    const strike=rivalStrike(r);
+    if(strike && overlap(body,strike)) {
+      r.spent=true;
+      const x=r.x+r.w/2;
+      if(p.parryT>0) { parryOk(x); stunRival(r); }
+      else hurtBy(x);
+      if(s.player!==p) return;
+    }
+  }
   for (const e of s.enemies) {
     if (e.dead) continue;
     // a plunge hits whatever it lands on, then bounces off
@@ -307,9 +354,47 @@ function bossDefeated() {
 
 // ---- things: benches and the dash shrine -----------------------------------------------------
 
+function rivalSound(event) {
+  const r=s.rival;
+  if(event==='vanish' || event==='appear') {
+    burst(r.x+r.w/2,r.y+1,22,{chars:'DOS@',kind:'glyph',size:.38,color:'#ff586f',speed:5,life:24,grav:5});
+    sound(event==='vanish'?'whisper':'stain');
+  } else if(event==='plungeStart') sound('swing','down');
+  else sound(event,'side');
+}
+
+function encounter(inp) {
+  const id=s.room.id, p=s.player, sight=sightings[id];
+  if(s.save.erratumDefeated || s.rival) return;
+  if(s.apparition && --s.apparition.t<=0) s.apparition=null;
+  if(sight && !s.save.sightings[id] && (id!=='kuil'||s.save.dash)
+      && p.x>=sight.from && p.x<=sight.to) {
+    s.apparition={...sight,t:165};
+    s.save.sightings[id]=true;
+    persist();
+    sound('whisper');
+    s.whisper={line:sight.line,t:200};
+    if(id==='kuil') s.msg=null;
+    s.title=null;
+  }
+  if(s.apparition?.echo) s.apparition.echo--;
+  if(!challenge(s)) return;
+  s.prompt={x:altar,y:11.5,mural:true,text:'↑ Tantang bayangan'};
+  if(!inp.upPressed) return;
+  s.rival=createRival();
+  s.level.locked=true;
+  s.enemies=[]; s.shots=[];
+  s.msg=s.whisper=s.title=s.prompt=null;
+  s.hintT=0;
+  setArea('erratum');
+  menu.open('vision','duel');
+}
+
 function things(inp) {
   const p = s.player;
   s.prompt = null;
+  encounter(inp);
+  if(s.rival) return;
   if (canRead(s.room.id,p)) {
     s.prompt = { x:muralX, y:9.5, mural:true, text:'↑ Baca mural' };
     if(inp.upPressed) {
@@ -324,7 +409,7 @@ function things(inp) {
   const note = s.margins.find(n =>
     Math.abs(n.x - p.x - p.w/2) < 1.7 && Math.abs(n.y - p.y - p.h) < 1.5);
   if (note && note !== s.nearNote) {
-    s.whisper = { line: note.line, t: 300 };
+    if(!s.apparition) s.whisper = { line: note.line, t: 300 };
     sound('whisper');
     if (!s.save.notes[note.id]) {
       s.save.notes[note.id] = true;
@@ -406,7 +491,7 @@ function tick() {
   for (const b of [p, ...s.enemies, ...fx.parts, ...s.shots]) { b.ox = b.x; b.oy = b.y; }
   if (fx.hitstop > 0) { fx.hitstop--; s.cam.ox = s.cam.x; s.cam.oy = s.cam.y; return; }
   // Up at a bench or mural is reserved for interaction.
-  if (inp.stickJump && !s.prompt && !inp.down && !canRead(s.room.id,p)) inp.jumpPressed = inp.fullJump = true;
+  if (inp.stickJump && !s.prompt && !inp.down && !canRead(s.room.id,p) && !challenge(s)) inp.jumpPressed = inp.fullJump = true;
   inp.onLooseFloor = inp.down && s.seals.some(g =>
     g.direction === 'down' && overlap(g, { x:p.x, y:p.y+p.h, w:p.w, h:.1 }));
   updatePlayer(p, inp, s.level, emit);
@@ -418,7 +503,9 @@ function tick() {
   const world = { player: p, shots: s.shots, emit };
   for (const e of s.enemies) updateEnemy(e, s.level, world);
   s.shots = updateShots(s.shots, s.level);
+  if(s.rival) stepRival(s.rival,p,s.save.dash,rivalSound);
   combat();
+  if(s.menu) return;
   if (s.player !== p) return consumePresses();
   things(inp);
   if (s.menu) return;
@@ -460,7 +547,7 @@ function frame(now) {
   else renderer.draw(s, acc / TICK);
   requestAnimationFrame(frame);
 }
-Promise.all([ready, monstersReady, cathedralReady]).then(() => {
+Promise.all([ready, monstersReady, cathedralReady, wraithReady]).then(() => {
   // A saved cathedral bench loads before the embedded images finish decoding.
   if (s.room.id === 'kuil') renderer.setLevel(s.level);
   last = performance.now();

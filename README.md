@@ -67,6 +67,17 @@ Saat menangkis, lingkaran huruf hijau menandai waktu tangkis aktif. Segel emas m
 
 Dua ilustrasi asli di `assets/cathedral/` berasal dari versi Codex Sanguine (commit `65fe5c2`). Saat build, Sharp mengambil bagian jendela dan sosok Kitab, lalu menanamkannya sebagai WebP di HTML. Gunakan Node.js 20.3+ atau 22+.
 
+### Fase 3 · The Erratum
+
+Bayangan mengamati Penyalin di Skriptorium Runtuh dan di Katedral Iluminasi setelah CUR diperoleh. Tebas saat ia terlihat untuk melihatnya meniru gerakan. Pemain yang melewatkan penampakan tetap bisa menantangnya.
+
+1. Di Halaman Terbalik, seberangi jurang dan istirahat di bangku untuk menyimpan posisi.
+2. Berjalan ke kanan hingga muncul **↑ Tantang bayangan**. Tekan ↑ atau geser stik ke atas untuk memulai duel opsional. Tekan Enter atau ketuk untuk melanjutkan adegan. Melewati adegan pembuka langsung memulai duel.
+3. Perhatikan **Salinan** di bawah nyawa rival. Ia menyimpan hingga tiga aksi terkini, mengabaikan pengulangan beruntun. Ia meniru tebasan, tangkisan, hujaman, dan Dash setelah CUR terbuka. Tanda @ menunjukkan tempat ia muncul kembali.
+4. Tunggu hingga perisai hijau menghilang atau tangkis serangan baliknya. Saat muncul **RETAK**, ia rentan selama satu detik. Setelah menang, baca catatan di Kitab Larangan.
+
+Musik duel mengikuti motif pembuka dengan tempo lebih cepat. Aset dan koordinat frame Ink-Wraith di `assets/erratum/` berasal dari Codex Sanguine (commit `65fe5c2`). Build mengemas sprite sebagai WebP. Save v3 menyimpan penampakan dan kemenangan secara terpisah dari progres Penjaga Gema.
+
 ## Alur pengembangan
 
 - Kerjakan dan uji fitur baru di `develop`.
