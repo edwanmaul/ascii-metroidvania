@@ -1,6 +1,6 @@
 // The world: rooms placed on one big grid (x, y in tiles). Walking off a room's edge takes you
 // into whichever room covers that spot. Each map is plain text, one character per tile:
-//   # rock   = one-way platform   ^ spikes   L gate (shuts during the boss fight)
+//   # rock   X loose type   = one-way platform   ^ spikes   L gate (shuts during the boss fight)
 //   P start   S bench (rest + save)   D dash shrine
 //   c crawler   f moth (flies)   s spitter (shoots)   B boss
 export const ROOMS = [
@@ -16,13 +16,13 @@ export const ROOMS = [
 ##                                    ##
 ##                                    ##
 ##                                    ##
-##                    =====
+##                  =====
 ##            #####
 ##            #####
 ##   P        #####            c
-########################################
-########################################
-########################################
+#########################XXXX###########
+#########################XXXX###########
+#########################XXXX###########
 ` },
   { id: 'lumut', name: 'Skriptorium Runtuh', x: 40, y: 0, map: `
 ################################################
@@ -145,6 +145,25 @@ export const ROOMS = [
 ####################################
 ####################################
 ####################################
+` },
+  { id: 'arsip', name: 'Arsip Terhapus', x: 4, y: 18, map: `
+#####################    #######
+#####################    #######
+##          X      ========   ##
+##          X                 ##
+##          X                 ##
+##          X   ========      ##
+##          X                 ##
+##          X                 ##
+##          X      ========   ##
+##          X                 ##
+##          X                 ##
+##          X   ========      ##
+##          X                 ##
+##          X                 ##
+################################
+################################
+################################
 ` },
 ];
 export const START_ROOM = 'masuk';

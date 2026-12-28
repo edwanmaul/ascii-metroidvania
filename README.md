@@ -46,7 +46,14 @@ gelombang kembali ke penembaknya, dan serangan berikutnya memberi 2x damage. Huj
 melukai yang ditabraknya (2 damage, lalu memantul) dan membuat gelombang kejut saat mendarat.
 
 ## Isi irisan
-Enam ruangan: Penjara Margin, Skriptorium Runtuh, Biara Senyap, Katedral Iluminasi (dash + bangku), Halaman Terbalik
+### Fase 1 · The Living Manuscript
+
+- Di Penjara Margin, tahan ↓ dan tekan Serang di atas huruf hijau. Tebasan ke bawah di udara juga membuka jalur ke Arsip Terhapus. Di sana, gunakan ↓ + Lompat untuk turun dari platform, lalu tebas dinding bertulisan FRG. Untuk kembali, naiki platform dan lompat melalui celah di langit-langit.
+- Dekati § untuk mendengarkan desis dan membaca catatan. Buka Peta → Kitab (M lalu K) untuk membaca ulang tujuh catatan yang bisa dikumpulkan dan melihat hukum yang telah dilanggar.
+- CUR adalah nama suku kata untuk Dash. Pemain yang sudah mendapat Dash langsung memiliki CUR.
+- Penyimpanan memakai `ascii-metroidvania-save-v3`. Jika belum ada, game membaca save v1 di browser dan alamat situs yang sama. Progres berikutnya ditulis ke v3 tanpa menghapus v1 atau mengubah v2 milik cabang lain.
+
+Enam ruangan utama: Penjara Margin, Skriptorium Runtuh, Biara Senyap, Katedral Iluminasi (dash + bangku), Halaman Terbalik
 (jurang lebar yang hanya bisa diseberangi dengan dash, ada bangku) dan Meja Sang Penyalin (boss).
 Musuh: Kutu Naskah, Ngengat Ayat, Penyembur Tinta, dan boss Penjaga Gema
 (menyeruduk, melompat lalu menghantam tanah dengan gelombang, dan menyemburkan biji).
@@ -68,7 +75,7 @@ npm test           # uji rasa lompatan: tinggi, coyote time, jump buffer, one-wa
 ```
 
 - `source/src/config.js` semua angka tuning (tile dan detik).
-- `source/src/rooms.js` semua ruangan sebagai teks, ditempatkan di satu grid dunia: `#` batu, `=` platform satu arah, `^` duri, `L` gerbang boss, `P` awal, `S` bangku, `D` kuil dash, `c` kumbang, `f` ngengat, `s` penembak, `B` boss.
+- `source/src/rooms.js` semua ruangan sebagai teks, ditempatkan di satu grid dunia: `#` batu, `X` segel FRG, `=` platform satu arah, `^` duri, `L` gerbang boss, `P` awal, `S` bangku, `D` kuil dash, `c` kumbang, `f` ngengat, `s` penembak, `B` boss.
 - `source/src/render.js` renderer ASCII padat: dunia digambar sebagai piksel berwarna (10 sel per tile, layar 240 x 135 karakter), lalu shader WebGL2 memberi cahaya dan mengubah tiap sel menjadi huruf sesuai terangnya.
 - `source/src/illumination.js` palet, arsitektur dan lapisan paralaks tiap ruangan.
 - `assets/inquisitor/` dan `assets/monsters/` sprite karakter dan musuh.

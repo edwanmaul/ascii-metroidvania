@@ -173,7 +173,7 @@ export function updatePlayer(p, inp, lv, emit = () => {}) {
 
   // attack
   if (inp.attackPressed && !p.atkCd && !busy && !p.parryT && !p.parryLag) {
-    p.atkDir = inp.up ? 'up' : inp.down && !p.grounded ? 'down' : 'side';
+    p.atkDir = inp.up ? 'up' : inp.down && (!p.grounded || inp.onLooseFloor) ? 'down' : 'side';
     p.atkT = P.attackTicks; p.atkCd = P.attackCooldown; p.hitIds = new Set(); p.atkBounced = false;
     emit('swing');
   }

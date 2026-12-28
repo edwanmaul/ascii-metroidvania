@@ -2,6 +2,7 @@ import { RES, VIEW_W, VIEW_H } from './config.js';
 
 // Ink, shadow, distance, light, gilding, walkable edge
 export const palettes = {
+  arsip: ['#060e1a','#142339','#26505b','#389787','#df8960','#a6ffde'],
   masuk: ['#0b0b20','#241d42','#514279','#aa648a','#e08c56','#ffda88'],
   lumut: ['#091722','#133338','#266468','#76b49a','#c08446','#b6f792'],
   sumur: ['#080d23','#122145','#24568a','#45bbd1','#7a97db','#abfaff'],
@@ -105,7 +106,7 @@ export function illuminate(lv, par, near) {
         for(let j=0;j<3;j++)path([shade,stone,shade][j],[[x-26+j*3,y+26-j*3],[x-16+j*2,y+16],[x-12+j*2,y-4],[x,y-10],[x+12-j*2,y-4],[x+16-j*2,y+16],[x+26-j*3,y+26-j*3]],true);
         rect(x-26,y+24,52,2,gold); disk(x,y+8,6,gold);
       }
-    } else if(id==='lumut'){
+    } else if(id==='lumut'||id==='arsip'){
       for(let y=8;y<H;y+=21) {
         for(let x=0;x<W;x+=5){
           const h=8+rand(11);
@@ -186,7 +187,7 @@ export function illuminate(lv, par, near) {
         path('#651c36',[[j,0],[j+16,0],[j+16,75],[j+8,85],[j,75]],true);
         rect(j+2,0,1,74,gold);rect(j+13,0,1,74,gold);disk(j+8,60,5,gold);
       }
-      if(id==='lumut'){
+      if(id==='lumut'||id==='arsip'){
         for(let k=0;k<12;k++){
           const u=x+rand(45)-22;
           for(let j=0,n=rand(74)+15;j<n;j++){

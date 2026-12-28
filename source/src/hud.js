@@ -1,4 +1,5 @@
 import { gold, mint, ivory, ink, frame, text } from './ornaments.js';
+import { manuscriptMap, notes } from './manuscript.js';
 import { prisonMap } from './prologue.js';
 import { P } from './config.js';
 import { KINDS } from './enemy.js';
@@ -31,7 +32,19 @@ export function status(c,s) {
     ['TANGKIS', s.player.parryCd, P.parryCooldown, mint],
     ['DASH', s.player.dashCd, P.dashCooldown, gold],
   ];
-  let y = 73;
+  panel(c,19,61,162,26);
+  text(c,'[FRG]',60,75,16,mint);
+  text(c,s.save.dash?'[CUR]':'[···]',140,75,16,s.save.dash?gold:'#978097');
+  if(s.unsaved) text(c,'Gagal menyimpan',100,161,15,'#ff7686');
+  if(s.whisper && !(s.msg?.t > 0) && !s.cellLocked){
+    const {line,t}=s.whisper;
+    c.save();
+    c.globalAlpha=Math.min(1,t/42,(300-t)/12);
+    panel(c,192,86,576,44);
+    text(c,line.slice(0,Math.floor((300-t)*.8)),480,109,18,ivory);
+    c.restore();
+  }
+  let y = 103;
   for (const [label, remaining, total, color] of gauges) {
     if (!remaining) continue;
     c.fillStyle = ink;
@@ -61,21 +74,53 @@ export function status(c,s) {
   c.restore();
 }
 
+function journal(c,s) {
+  text(c,'Kitab Larangan',320,60,34,gold,true);
+  const laws = [
+    ['FRG','Apa yang tertulis tak dapat dipatahkan.',s.save.freed || !s.save.copy],
+    ['CUR','Setiap langkah harus terukur.',s.save.dash],
+    ['GEMA','Tak seorang pun boleh membungkam Penjaga.',s.save.bossDead],
+  ];
+  laws.forEach(([word,line,broken],i)=>{
+    const y=118+i*34;
+    text(c,broken?word:'···',111,y,18,broken?mint:gold);
+    text(c,line,447,y,19,broken?'#c5ac98':ivory);
+    if(broken){
+      c.fillStyle='#e04963';
+      const width=c.measureText(line).width+14;
+      c.fillRect(447-width/2,y,width,2);
+    }
+    text(c,broken?'DILANGGAR':'BERLAKU',815,y,16,broken?mint:gold);
+  });
+  const count=notes.filter(n=>s.save.notes[n.id]).length;
+  text(c,'◆   CATATAN PINGGIR   '+count+' / '+notes.length+'   ◆',480,239,19,gold);
+  notes.forEach((note,i)=>{
+    const y=281+i*32, found=s.save.notes[note.id];
+    text(c,'§ '+String(i+1).padStart(2,'0'),102,y,17,found?mint:'#8b7280');
+    text(c,found?note.line:'·  ·  ·',498,y,19,found?ivory:'#8b7280');
+  });
+}
+
 export function atlas(c,s) {
   c.save();
   c.scale(c.canvas.width/960,c.canvas.height/540);
   c.fillStyle='#0b0919';c.fillRect(0,0,960,540);
   frame(c,18,18,924,504);
-  text(c,'Peta Kitab',480,60,38,gold,true);
-  text(c,s.room.name.toUpperCase(),480,97,16,mint);
+  const book=s.menu==='book';
+  panel(c,630,39,158,40);
+  text(c,(book?'PETA':'KITAB')+(s.touch?'':'  [K]'),709,60,17,mint);
   panel(c,808,39,108,40);text(c,'TUTUP ×',862,60,17);
+  if(book){journal(c,s); c.restore(); return;}
+  text(c,'Peta Kitab',435,60,38,gold,true);
+  text(c,s.room.name.toUpperCase(),480,97,16,mint);
   text(c,Object.keys(s.save.visited).length+' / '+s.rooms.length+' AREA',109,60,16,gold);
   for(let x=44;x<925;x+=18)for(let y=123;y<417;y+=18){
     c.fillStyle='#382639';c.fillRect(x,y,2,2);
   }
   const visible=s.rooms.filter(r=>s.save.visited[r.id]);
   const rooms=visible.map(r=>{
-    const lines=(r===s.room && s.cellLocked ? prisonMap(r.map) : r.map).trimEnd().replace(/^\n/,'').split('\n');
+    const map=manuscriptMap(r,s.save);
+    const lines=(r===s.room && s.cellLocked ? prisonMap(map) : map).split('\n');
     return {...r,lines,w:Math.max(...lines.map(l=>l.length)),h:lines.length};
   });
   const width=Math.max(...rooms.map(r=>r.x+r.w)),height=Math.max(...rooms.map(r=>r.y+r.h));
@@ -88,8 +133,8 @@ export function atlas(c,s) {
     c.fillRect(x,y,r.w*k,r.h*k);
     r.lines.forEach((line,j)=>[...line].forEach((ch,i)=>{
       const u=x+i*k,v=y+j*k;
-      if('#=^'.includes(ch)){
-        c.fillStyle=ch==='^'?'#fa5672':here?'#43867b':'#765065';
+      if('#=^X'.includes(ch)){
+        c.fillStyle=ch==='X'?gold:ch==='^'?'#fa5672':here?'#43867b':'#765065';
         c.fillRect(u,v,k+.3,ch==='='?k*.4:k+.3);
       }
       if(ch==='S'||ch==='B'&&!s.save.bossDead||ch==='D'&&!s.save.dash){
@@ -111,8 +156,8 @@ export function atlas(c,s) {
   c.shadowColor=ink;c.shadowBlur=5;text(c,'◆',x,y,22,mint);c.shadowBlur=0;
   text(c,'◆ Kamu',157,448,16,mint);
   text(c,'S Bangku',355,448,16,gold);
-  text(c,'D Altar dash',571,448,16,gold);
+  text(c,'D Altar CUR',571,448,16,gold);
   text(c,'! Penjaga',784,448,16,'#ff7884');
-  text(c,s.save.dash?'Dash telah diperoleh':'Cari altar dash di Katedral Iluminasi',480,489,16,ivory);
+  text(c,s.save.dash?'CUR · Dash telah diperoleh':'Cari CUR di Katedral Iluminasi',480,489,16,ivory);
   c.restore();
 }

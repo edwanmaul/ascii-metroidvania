@@ -15,7 +15,9 @@ import { fx, burst, dust, shake, updateFx } from './fx.js';
 import { readInput, consumePresses, isTouch } from './input.js';
 import { initTouch } from './touch.js';
 import { Renderer } from './render.js';
-import { loadSave, writeSave, clearSave } from './save.js';
+import { loadSave, writeSave, freshSave } from './save.js';
+
+import { notes, inscription, intact, manuscriptMap } from './manuscript.js';
 
 let renderer;
 try { renderer = new Renderer(document.querySelector('canvas')); }
@@ -35,14 +37,27 @@ const say = (text, t = 150) => { s.msg = { text, t }; };
 
 // ---- rooms ----------------------------------------------------------------------------------
 
+function persist() {
+  s.unsaved = !writeSave(s.save);
+}
+
+function rebuildLevel() {
+  const map = manuscriptMap(s.room, s.save);
+  s.seals = intact(s.room.id, s.save);
+  s.level = new Level(s.cellLocked ? prisonMap(map) : map, s.room);
+  renderer.setLevel(s.level);
+}
+
 function enterRoom(id, at) {
   const room = ROOM[id];
   s.room = room;
   s.muralAge = 0;
   setArea(id);
   s.cellLocked = id === START_ROOM && !!s.save.copy && !s.save.freed;
-  s.level = new Level(s.cellLocked ? prisonMap(room.map) : room.map, room);
-  s.level.locked = false;
+  rebuildLevel();
+  s.margins = notes.filter(note => note.room === id);
+  s.nearNote = s.whisper = null;
+  const discovered = !s.save.visited[id];
   s.save.visited[id] = true;
   s.enemies = []; s.things = []; s.shots = []; s.boss = null;
   for (const t of s.level.things) {
@@ -51,19 +66,19 @@ function enterRoom(id, at) {
     else if (t.type === 'boss') { if (!s.save.bossDead) s.enemies.push((s.boss = createEnemy(t))); }
     else s.enemies.push(createEnemy(t));
   }
-  if (id === START_ROOM && s.save.copy) {
-    const crawler = s.enemies.find(e => e.type === 'crawler');
-    if (crawler) crawler.inscription = s.save.copy.slice(-4);
+  let fragment = ROOMS.indexOf(room);
+  for (const e of s.enemies) {
+    if (e.type !== 'boss') e.inscription = inscription(s.save.copy, fragment++);
   }
   if (!s.player) s.player = createPlayer(s.level.spawn);
   const p = s.player;
   if (at) { p.x = at.x; p.y = at.y; }
   p.ox = p.x; p.oy = p.y; p.safe = { x: p.x, y: p.y };
   fx.parts.length = 0;
-  renderer.setLevel(s.level);
   snapCamera();
   s.title = { text: room.name, t: s.save.seen[id] ? 120 : 240 };
   s.save.seen[id] = true;
+  if (id === 'arsip' && discovered) persist();
 }
 
 // when the player walks off the edge, find the room that covers that spot in the world
@@ -99,10 +114,10 @@ function rest(bench) {
   const p = s.player;
   p.hp = P.maxHp;
   s.save.bench = { room: s.room.id, x: bench.x, y: bench.y };
-  writeSave(s.save);
+  persist();
   s.enemies.forEach((e) => { if (e.type !== 'boss') { e.respawn = 1; e.dead = true; } });
   burst(bench.x, bench.y - 1, 14, { chars: '*+.', color: '#9ff5e2', speed: 4, up: 3, grav: -2, life: 50 });
-  say('beristirahat... nyawa pulih, progres tersimpan');
+  say(s.unsaved ? 'Nyawa pulih. Progres gagal disimpan.' : 'Nyawa pulih, progres tersimpan');
 }
 
 function die() {
@@ -124,8 +139,7 @@ function respawnAtBench() {
 }
 
 function newGame(line) {
-  clearSave();
-  s.save = loadSave();
+  s.save = freshSave();
   s.player = null;
   s.save.copy = line;
   s.ending = 0;
@@ -133,7 +147,7 @@ function newGame(line) {
   s.hintT = 450;
   fx.hitstop = fx.flash = fx.shake = 0;
   enterRoom(START_ROOM);
-  if (line) writeSave(s.save);
+  if (line) persist();
 }
 
 // ---- events from the player ------------------------------------------------------------------
@@ -174,12 +188,24 @@ function combat() {
   if (s.cellLocked && box && overlap(box, wall)) {
     s.cellLocked = false;
     s.save.freed = true;
-    writeSave(s.save);
-    s.level = new Level(s.room.map, s.room);
-    renderer.setLevel(s.level);
+    persist();
+    rebuildLevel();
     for (let j = 0; j < wall.h; j++) {
       burst(wall.x + .5, wall.y + j, 6, { chars: '#%&@', color: '#86f2b7', speed: 6, life: 39, grav: 9, kind: 'glyph', size: .44 });
     }
+    sound('stain');
+    fx.hitstop = 4;
+    shake(.35);
+  }
+  if (box) for (const seal of s.seals) {
+    if (!overlap(box, seal) || p.atkDir !== seal.direction) continue;
+    s.save.broken[seal.id] = true;
+    persist();
+    rebuildLevel();
+    for (let y = 0; y < seal.h; y++) for (let x = 0; x < seal.w; x++) {
+      burst(seal.x+x+.5, seal.y+y+.5, 4, { chars:'FRG@', color:'#86f2b7', speed:5, life:32, grav:8, kind:'glyph', size:.42 });
+    }
+    if (seal.direction === 'down') { p.grounded = false; pogo(p); }
     sound('stain');
     fx.hitstop = 4;
     shake(.35);
@@ -270,7 +296,7 @@ function bossDefeated() {
   if (s.save.bossDead) return;
   s.save.bossDead = true;
   s.level.locked = false;
-  writeSave(s.save);
+  persist();
   say('Penjaga Gema tumbang', 240);
   s.ending = 420;
 }
@@ -280,6 +306,18 @@ function bossDefeated() {
 function things(inp) {
   const p = s.player;
   s.prompt = null;
+  const note = s.margins.find(n =>
+    Math.abs(n.x - p.x - p.w/2) < 1.7 && Math.abs(n.y - p.y - p.h) < 1.5);
+  if (note && note !== s.nearNote) {
+    s.whisper = { line: note.line, t: 300 };
+    sound('whisper');
+    if (!s.save.notes[note.id]) {
+      s.save.notes[note.id] = true;
+      persist();
+    }
+  }
+  s.nearNote = note;
+  if (s.whisper && --s.whisper.t <= 0) s.whisper = null;
   for (const t of s.things) {
     const near = Math.abs(t.x - (p.x + p.w / 2)) < 1.4 && Math.abs(t.y - (p.y + p.h)) < 1;
     if (t.kind === 'bench' && near) {
@@ -289,10 +327,10 @@ function things(inp) {
     if (t.kind === 'shrine' && !t.taken && Math.abs(t.x - (p.x + p.w / 2)) < 1 && Math.abs(t.y - 0.5 - (p.y + p.h / 2)) < 1.5) {
       t.taken = true;
       s.save.dash = true;
-      writeSave(s.save);
+      persist();
       fx.flash = 20; fx.flashColor = '#9ff5e2'; fx.hitstop = 20; shake(0.6);
       burst(t.x, t.y - 0.5, 40, { color: '#9ff5e2', speed: 10, grav: 0, life: 50 });
-      say('kamu mendapat DASH: tekan Shift. Coba di jurang yang lebar.', 300);
+      say(s.touch ? 'CUR diperoleh · Ketuk DASH di udara' : 'CUR diperoleh · Tekan Shift di udara', 300);
     }
   }
   s.things = s.things.filter((t) => !t.taken);
@@ -346,7 +384,7 @@ function tick() {
   if (inp.mapPressed || inp.pausePressed) return menu.open(inp.mapPressed ? 'map' : 'pause');
   if (!s.save.dash && inp.dashPressed) {
     inp.dashPressed = false;
-    if (s.dashNagT <= 0) { say('dash belum didapat. Cari di Katedral Iluminasi: turun lewat Biara Senyap, lalu ke kiri.', 200); s.dashNagT = 240; }
+    if (s.dashNagT <= 0) { say('Cari CUR di Katedral Iluminasi untuk membuka Dash.', 200); s.dashNagT = 240; }
   }
   if (s.dashNagT > 0) s.dashNagT--;
   const p = s.player;
@@ -354,6 +392,8 @@ function tick() {
   if (fx.hitstop > 0) { fx.hitstop--; s.cam.ox = s.cam.x; s.cam.oy = s.cam.y; return; }
   // Up at a bench is reserved for resting.
   if (inp.stickJump && !s.prompt && !inp.down) inp.jumpPressed = inp.fullJump = true;
+  inp.onLooseFloor = inp.down && s.seals.some(g =>
+    g.direction === 'down' && overlap(g, { x:p.x, y:p.y+p.h, w:p.w, h:.1 }));
   updatePlayer(p, inp, s.level, emit);
   if (s.player !== p) return consumePresses(); // died and respawned
   animatePlayer(p);

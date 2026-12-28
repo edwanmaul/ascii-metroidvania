@@ -414,13 +414,36 @@ export class Renderer {
       c.fillStyle = '#ffe5a9';
       c.fillText(s.touch ? 'Ketuk SERANG' : '[S] Tebas segel', x, y - n * 4.5);
     }
+    for (const seal of s.seals) {
+      const u = (seal.x-this.camX)*this.cell, v = (seal.y-this.camY)*this.cell;
+      const size = this.cell;
+      c.fillStyle = '#0b212bea';
+      c.fillRect(u,v,seal.w*size,seal.h*size);
+      this.font(c,size*.56);
+      for(let i=0;i<seal.w*seal.h;i++){
+        const x=u+(i%seal.w+.5)*size, y=v+(Math.floor(i/seal.w)+.5)*size;
+        c.fillStyle = Math.sin(i+s.time*3)>.3 ? '#acffcc' : '#54b99b';
+        c.fillText('FRG#'[i%4],x,y);
+      }
+      c.fillStyle='#a2ffcd';
+      if(seal.direction==='down') c.fillRect(u,v,seal.w*size,size*.08);
+      else c.fillRect(u+size*.92,v,size*.08,seal.h*size);
+    }
+    for (const note of s.margins) {
+      const x=(note.x-this.camX)*this.cell,y=(note.y-this.camY-.85)*this.cell;
+      c.fillStyle='#150d23';
+      c.fillRect(x-n*.63,y-n*.75,n*1.26,n*1.5);
+      this.font(c,n*1.2);
+      c.fillStyle=s.save.notes[note.id]?'#ac8a97':'#ffd58b';
+      c.fillText('§',x,y+Math.sin(s.time*3)*n*.09);
+    }
     drawMonsters(c, s.enemies, this.cell, this.camX, this.camY, alpha);
-    drawPlayer(c, p, feetX, feetY, this.cell);
+    drawPlayer(c, p, feetX, feetY, this.cell, s.save.dash);
     c.textAlign = 'center'; c.textBaseline = 'middle';
     drawInk(c, p, this.cell, this.camX, this.camY, alpha, feetX, feetY);
     status(c,s);
     // room name (bigger and red for the boss)
-    if (s.title && s.title.t > 0) {
+    if (s.title && s.title.t > 0 && !s.whisper) {
       const T = s.title, total = T.boss ? 200 : T.t0 || (T.t0 = T.t);
       c.globalAlpha = Math.max(0, Math.min(1, T.t / 50, (total - T.t) / 30));
       this.font(c, n * (T.boss ? 1.3 : 0.9)); c.fillStyle = T.boss ? '#ffb36b' : C.hud;

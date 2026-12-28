@@ -10,13 +10,13 @@ export function initMenu(s, canvas, newGame, controls) {
   const cover=makeCover();
   let selected=0, options=[], origin='title', started=false;
   let opening;
-  const saved=!!(s.save.copy || s.save.bench || s.save.dash || s.save.bossDead);
+  const saved=!!(s.save.copy || s.save.freed || Object.keys(s.save.notes).length || s.save.bench || s.save.dash || s.save.bossDead);
   function open(page) {
     controls?.reset();
     resetInput();
     s.menu=page;
     setPlaying(!page || page==='audio', page==='opening');
-    s.map=page==='map';
+    s.map=page==='map'||page==='book';
     document.body.classList.toggle('reading',!!page);
     canvas.style.cursor='';
     selected=0;
@@ -31,6 +31,8 @@ export function initMenu(s, canvas, newGame, controls) {
     if(page==='pause'||page==='title') options.push(['Audio',()=>open('audio')]);
     if(page==='audio') options.push(['Musik',()=>adjust('music')],['Efek',()=>adjust('sfx')],['Kembali',()=>open(origin)]);
     if(page==='pause') options.push(['Menu utama',()=>open('title')]);
+    if(page==='map') options.push(['Buka Kitab',()=>open('book')]);
+    if(page==='book') options.push(['Lihat peta',()=>open('map')]);
     if(page==='confirm') options.push(['Batal',()=>open('title')],['Mulai baru',begin]);
     if(page==='help') options.push(['Kembali',()=>open(origin)]);
     controls?.update(page,options,opening,play,volume);
@@ -56,7 +58,10 @@ export function initMenu(s, canvas, newGame, controls) {
     if(e.code==='Escape')return back();
     if(['Tab','KeyM'].includes(e.code)&&(!s.menu||s.map||s.menu==='pause'))
       return s.map?play():open('map');
-    if(s.map)return;
+    if(s.map){
+      if(['Enter','KeyK','Space'].includes(e.code)) options[0][1]();
+      return;
+    }
     if(s.menu==='audio' && selected<2 && ['ArrowLeft','ArrowRight'].includes(e.code))
       return adjust(selected===0?'music':'sfx',e.code==='ArrowLeft'?-1:1);
     if(['ArrowUp','KeyW'].includes(e.code))selected=(selected+options.length-1)%options.length;
@@ -74,7 +79,12 @@ export function initMenu(s, canvas, newGame, controls) {
     const x=(e.clientX-r.left)*960/r.width,y=(e.clientY-r.top)*540/r.height;
     if(x<0||y<0||x>960||y>540)return;
     if(s.menu==='opening')return opening.hit(x,y);
-    if(s.map)return x>=808 && x<=916 && y>=39 && y<=79 ? play : null;
+    if(s.map){
+      if(y<30 || y>90)return;
+      if(x>=795 && x<=930)return play;
+      if(x>=610 && x<795)return options[0][1];
+      return;
+    }
     if(!s.menu) {
       if (!s.touch && y >= 17 && y <= 57) {
         if (x >= 791 && x <= 878) return () => open('map');

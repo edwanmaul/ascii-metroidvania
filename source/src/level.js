@@ -1,5 +1,5 @@
 export const EMPTY = 0, SOLID = 1, ONEWAY = 2, SPIKE = 3, GATE = 4;
-const CODES = { '#': SOLID, '=': ONEWAY, '^': SPIKE, L: GATE };
+const CODES = { X: SOLID, '#': SOLID, '=': ONEWAY, '^': SPIKE, L: GATE };
 const THINGS = { c: 'crawler', f: 'flyer', s: 'spitter', B: 'boss', S: 'bench', D: 'shrine' };
 
 // One room: a text map, one character per tile. Outside the map repeats the nearest edge tile,

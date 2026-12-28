@@ -83,7 +83,7 @@ function readerPanel(panel) {
       parent.append(button);
       return button;
     }
-    if (page === 'map') add('Tutup peta', play);
+    if (page === 'map' || page === 'book') add('Tutup peta', play);
     if (page === 'opening') {
       if (opening.phase === 'copy') {
         const line = document.createElement('div');

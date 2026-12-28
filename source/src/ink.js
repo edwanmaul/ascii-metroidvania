@@ -15,6 +15,7 @@ export function fracture(e, dir, killed) {
   const x = e.x + e.w / 2, y = e.y + e.h / 2;
   const accent = accents[e.type], boss = killed && e.type === 'boss';
   const size = boss ? 1.8 : killed ? 1 : .45;
+  const glyphs = killed && e.inscription || letters;
   const count = boss ? 48 : killed ? 25 : 7;
   mark('blot', x, y, killed ? 18 : 7, accent, size);
   if (killed) mark('ring', x, y, boss ? 30 : 17, accent, size);
@@ -26,7 +27,7 @@ export function fracture(e, dir, killed) {
     mark(glyph ? 'glyph' : 'drop', x + ux * .42 * size, y + uy * .34 * size,
       (killed ? 25 : 12) + Math.floor(Math.random() * 11), i % 3 ? accent : mint,
       glyph ? (boss ? .52 : .39) : .1 + Math.random() * .14,
-      ux * speed + dir * 1.8, uy * speed - 3, glyph ? 14 : 27, letters[i % letters.length]);
+      ux * speed + dir * 1.8, uy * speed - 3, glyph ? 14 : 27, glyphs[(i >> 1) % glyphs.length]);
   }
 }
 

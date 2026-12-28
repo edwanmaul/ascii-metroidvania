@@ -24,7 +24,7 @@ export const ready = atlas.decode().then(() => {
   ghost = tint('#58bd98');
 });
 
-export function drawPlayer(c, p, x, y, cell) {
+export function drawPlayer(c, p, x, y, cell, cur = false) {
   // Authored body height is 60 pixels. Anchor every pose at the same foot pivot.
   const scale = cell / 30;
   function draw(image, name, frame, left, dx, dy, alpha) {
@@ -40,6 +40,18 @@ export function drawPlayer(c, p, x, y, cell) {
       const [u, v] = labelXY[frame];
       c.scale(-1, 1);
       c.drawImage(atlas, frame * w + u, row * h + v, 11, 5, cx + 0.5 - u - 11, v - cy, 11, 5);
+    }
+    if (cur && image === atlas && animations[name].labelXY) {
+      const [u,v] = animations[name].labelXY[frame];
+      const x = left ? cx + .5 - u - 11 : u - cx - .5;
+      c.fillStyle = '#28132b';
+      c.fillRect(x-1,v-cy+6,13,7);
+      c.fillStyle = '#ffd67e';
+      // CUR in 3x5 pixels, kept readable after the FRG counter-mirror.
+      const rows = ['11101010110','10001010101','10001010110','10001010101','11101110101'];
+      rows.forEach((row,j) => {
+        for(let i=0;i<11;i++) if(row[i]==='1') c.fillRect(x+i,v-cy+7+j,1,1);
+      });
     }
     c.restore();
   }

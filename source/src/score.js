@@ -1,6 +1,10 @@
 // Each phrase is four bars. Notes are semitone offsets from the tonic.
 // A second pass answers the opening motif in a higher register.
 export const scores = {
+  arsip: {
+    bpm: 56, tonic: 38, voice: 'bell', bass: [0,-5,-4,-2],
+    tune: [[0,19],[2,12],[4,15],[7,14],[8,10],[10,7],[12,12],[15,19]],
+  },
   masuk: {
     bpm: 64, tonic: 38, voice: 'pluck', bass: [0, -2, -4, -5],
     tune: [[0,12],[1.5,19],[2,20],[4,19],[6,15],[7,14],[8,12],[10,8],[12,7],[14,10],[15,14]],
@@ -75,6 +79,10 @@ export function effect(bus, name, variant) {
     case 'page':
       wind(bus, t, 420, 2900, .75, .27, .23);
       tone(bus, t, 147, 2.6, .1, 'triangle', .29);
+      break;
+    case 'whisper':
+      wind(bus,t,900,3100,.62,.16,.19);
+      wind(bus,t+.25,3000,650,.72,.13,.09);
       break;
     case 'quill':
       wind(bus, t, 3600, 900, .1, .24);
