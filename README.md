@@ -76,7 +76,7 @@ Bayangan mengamati Penyalin di Skriptorium Runtuh dan di Katedral Iluminasi sete
 3. Perhatikan **Salinan** di bawah nyawa rival. Ia menyimpan hingga tiga aksi terkini, mengabaikan pengulangan beruntun. Ia meniru tebasan, tangkisan, hujaman, dan Dash setelah CUR terbuka. Tanda @ menunjukkan tempat ia muncul kembali.
 4. Tunggu hingga perisai hijau menghilang atau tangkis serangan baliknya. Saat muncul **RETAK**, ia rentan selama satu detik. Setelah menang, baca catatan di Kitab Larangan.
 
-Musik duel mengikuti motif pembuka dengan tempo lebih cepat. Aset dan koordinat frame Ink-Wraith di `assets/erratum/` berasal dari Codex Sanguine (commit `65fe5c2`). Build mengemas sprite sebagai WebP. Save v3 menyimpan penampakan dan kemenangan secara terpisah dari progres Penjaga Gema.
+Musik duel mengikuti motif pembuka dengan tempo lebih cepat. Desain The Erratum mengacu pada Ink-Wraith dari Codex Sanguine (commit `65fe5c2`). Game memakai 12 frame pixel art di `assets/erratum/erratum.png`. Untuk membuat ulang sprite dari folder `source/`, jalankan `node tools/erratum.mjs` lalu `npm run build`. Save v3 menyimpan penampakan dan kemenangan secara terpisah dari progres Penjaga Gema.
 
 ## Alur pengembangan
 

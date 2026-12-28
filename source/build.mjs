@@ -16,10 +16,6 @@ const res = await build({
   plugins: [{
     name: 'cathedral-plates',
     setup(builder) {
-      builder.onLoad({ filter: /inkwraith\.png$/ }, async ({path: file}) => {
-        const contents = await sharp(file).webp({quality:88}).toBuffer();
-        return {contents:'data:image/webp;base64,'+contents.toString('base64'),loader:'text'};
-      });
       builder.onLoad({ filter: /[\\/]cathedral[\\/](title|cathedral)\.jpg$/ }, async ({path: file}) => {
         const portrait = path.basename(file) === 'title.jpg';
         const contents = await sharp(file)
